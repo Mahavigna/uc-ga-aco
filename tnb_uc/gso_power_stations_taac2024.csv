@@ -1,0 +1,56 @@
+ppa_sla_expiry_year,name,fuel,type,capacity_mw,source_url,source_note,retrieved_at
+2020 Aug,Pahlawan Power Sdn Bhd,Gas,CCGT,322,https://gso.org.my,Single Buyer TAAC 2024 (Revised January 2024),2026-12-23T13:49:28.687Z
+2021 Jun,YTL Power Generation Sdn Bhd,Gas,CCGT,585,https://gso.org.my,Single Buyer TAAC 2024 (Revised January 2024),2026-12-23T13:49:28.687Z
+2022 Aug,TNB Pasir Gudang Energy Sdn Bhd,Gas,CCGT,275,https://gso.org.my,Single Buyer TAAC 2024 (Revised January 2024),2026-12-23T13:49:28.687Z
+2022 Aug,S.J Sungai Perak (under extension),Water,Hydro,645,https://gso.org.my,Single Buyer TAAC 2024 (Revised January 2024),2026-12-23T13:49:28.687Z
+2022 Dec,GB3 Sdn Bhd,Gas,CCGT,640,https://gso.org.my,Single Buyer TAAC 2024 (Revised January 2024),2026-12-23T13:49:28.687Z
+2023 Feb,Panglima Power Sdn Bhd,Gas,CCGT,720,https://gso.org.my,Single Buyer TAAC 2024 (Revised January 2024),2026-12-23T13:49:28.687Z
+2024 Mar,Teknologi Tenaga Perlis Consortium Sdn Bhd,Gas,CCGT,650,https://gso.org.my,Single Buyer TAAC 2024 (Revised January 2024),2026-12-23T13:49:28.687Z
+2024 Jun,Prai Power Sdn Bhd,Gas,CCGT,350,https://gso.org.my,Single Buyer TAAC 2024 (Revised January 2024),2026-12-23T13:49:28.687Z
+2024 Aug,S.J Gelugor,Gas,CCGT,310,https://gso.org.my,Single Buyer TAAC 2024 (Revised January 2024),2026-12-23T13:49:28.687Z
+2025 Aug,S.J Putrajaya,Gas,OCGT,249,https://gso.org.my,Single Buyer TAAC 2024 (Revised January 2024),2026-12-23T13:49:28.687Z
+2025 Aug,"S.J Sultan Mahmud, Kenyir",Water,Hydro,400,https://gso.org.my,Single Buyer TAAC 2024 (Revised January 2024),2026-12-23T13:49:28.687Z
+2026 Feb,Kuala Langat Power Plant Sdn. Bhd. (KLPP),Gas,CCGT,675,https://gso.org.my,Single Buyer TAAC 2024 (Revised January 2024),2026-12-23T13:49:28.687Z
+2027 Jun,Segari Energy Ventures Sdn Bhd,Gas,CCGT,1303,https://gso.org.my,Single Buyer TAAC 2024 (Revised January 2024),2026-12-23T13:49:28.687Z
+2027 Aug,S.J Cameron Highlands,Water,Hydro,250,https://gso.org.my,Single Buyer TAAC 2024 (Revised January 2024),2026-12-23T13:49:28.687Z
+2028 Aug,"S.J Tuanku Jaafar, Port Dickson",Gas,CCGT PD1,703,https://gso.org.my,Single Buyer TAAC 2024 (Revised January 2024),2026-12-23T13:49:28.687Z
+2029 Jul,Kapar Energy Ventures Sdn Bhd,Gas,Conventional Thermal,578,https://gso.org.my,Single Buyer TAAC 2024 (Revised January 2024),2026-12-23T13:49:28.687Z
+2029 Jul,Kapar Energy Ventures Sdn Bhd,Coal,Thermal (U3-U6),1474,https://gso.org.my,Single Buyer TAAC 2024 (Revised January 2024),2026-12-23T13:49:28.687Z
+2030 Jan,"S.J Tuanku Jaafar, Port Dickson",Gas,CCGT PD2,708,https://gso.org.my,Single Buyer TAAC 2024 (Revised January 2024),2026-12-23T13:49:28.687Z
+2030 Aug,TNB Janamanjung Sdn Bhd (M123),Coal,Thermal,2070,https://gso.org.my,Single Buyer TAAC 2024 (Revised January 2024),2026-12-23T13:49:28.687Z
+2031 Sep,Tanjung Bin Power Sdn Bhd,Coal,Thermal,2100,https://gso.org.my,Single Buyer TAAC 2024 (Revised January 2024),2026-12-23T13:49:28.687Z
+2033 Dec,Jimah Energy Ventures Sdn Bhd,Coal,Thermal,1400,https://gso.org.my,Single Buyer TAAC 2024 (Revised January 2024),2026-12-23T13:49:28.687Z
+2036 Feb,TNB Prai Sdn Bhd,Gas,CCGT,1071.43,https://gso.org.my,Single Buyer TAAC 2024 (Revised January 2024),2026-12-23T13:49:28.687Z
+2037 Feb,TNB Connaught Bridge Sdn Bhd,Gas,CCGT,375,https://gso.org.my,Single Buyer TAAC 2024 (Revised January 2024),2026-12-23T13:49:28.687Z
+2037 Aug,S.J Pergau,Water,Hydro,600,https://gso.org.my,Single Buyer TAAC 2024 (Revised January 2024),2026-12-23T13:49:28.687Z
+2038 May,Pengerang Power Sdn Bhd,Gas,CCGT,600,https://gso.org.my,Single Buyer TAAC 2024 (Revised January 2024),2026-12-23T13:49:28.687Z
+2038 Dec,JSLS (Quantum Solar Park Melaka),Solar,Solar,50,https://gso.org.my,Single Buyer TAAC 2024 (Revised January 2024),2026-12-23T13:49:28.687Z
+2038 Dec,MCLS (Quantum Solar Park Terengganu),Solar,Solar,50,https://gso.org.my,Single Buyer TAAC 2024 (Revised January 2024),2026-12-23T13:49:28.687Z
+2039 Oct,GBLS (UiTM Solar Power Sdn Bhd),Solar,Solar,50,https://gso.org.my,Single Buyer TAAC 2024 (Revised January 2024),2026-12-23T13:49:28.687Z
+2039 Nov,BDLS (Gading Kencana Development),Solar,Solar,30,https://gso.org.my,Single Buyer TAAC 2024 (Revised January 2024),2026-12-23T13:49:28.687Z
+2039 Nov,SPLS (TNB Sepang Solar Sdn Bhd),Solar,Solar,50,https://gso.org.my,Single Buyer TAAC 2024 (Revised January 2024),2026-12-23T13:49:28.687Z
+2039 Nov,SSLS (Sinar Kamiri Sdn Bhd),Solar,Solar,49,https://gso.org.my,Single Buyer TAAC 2024 (Revised January 2024),2026-12-23T13:49:28.687Z
+2039 Dec,GNLS (Quantum Solar Park Kedah),Solar,Solar,50,https://gso.org.my,Single Buyer TAAC 2024 (Revised January 2024),2026-12-23T13:49:28.687Z
+2040 Jan,CHLS (Solar Management Seremban),Solar,Solar,50,https://gso.org.my,Single Buyer TAAC 2024 (Revised January 2024),2026-12-23T13:49:28.687Z
+2040 Mar,TNB Janamanjung Sdn Bhd (M4),Coal,Thermal,1010,https://gso.org.my,Single Buyer TAAC 2024 (Revised January 2024),2026-12-23T13:49:28.687Z
+2041 Feb,GELS (RE Gebeng Sdn Bhd),Solar,Solar,30,https://gso.org.my,Single Buyer TAAC 2024 (Revised January 2024),2026-12-23T13:49:28.687Z
+2041 Mar,Tanjung Bin Energy Sdn Bhd,Coal,Thermal,1000,https://gso.org.my,Single Buyer TAAC 2024 (Revised January 2024),2026-12-23T13:49:28.687Z
+2041 Sep,BSLS (TNB Bukit Selambau Solar Sdn Bhd),Solar,Solar,30,https://gso.org.my,Single Buyer TAAC 2024 (Revised January 2024),2026-12-23T13:49:28.687Z
+2041 Oct,KRLS (Redsol Sdn Bhd),Solar,Solar,30,https://gso.org.my,Single Buyer TAAC 2024 (Revised January 2024),2026-12-23T13:49:28.687Z
+2041 Nov,BKLS (KBJ HECKMY Sdn Bhd),Solar,Solar,30,https://gso.org.my,Single Buyer TAAC 2024 (Revised January 2024),2026-12-23T13:49:28.687Z
+2041 Dec,STLS (Kenyir Gunkul Solar),Solar,Solar,30,https://gso.org.my,Single Buyer TAAC 2024 (Revised January 2024),2026-12-23T13:49:28.687Z
+2042 Jan,Southern Power Generation Sdn. Bhd. (SPGP),Gas,CCGT,1440,https://gso.org.my,Single Buyer TAAC 2024 (Revised January 2024),2026-12-23T13:49:28.687Z
+2042 Jun,TBLS (Halpro Engineering Sdn Bhd),Solar,Solar,30,https://gso.org.my,Single Buyer TAAC 2024 (Revised January 2024),2026-12-23T13:49:28.687Z
+2042 Sep,TNB Manjung Five Sdn Bhd,Coal,Thermal,1000,https://gso.org.my,Single Buyer TAAC 2024 (Revised January 2024),2026-12-23T13:49:28.687Z
+2042 Dec,"Edra Melaka Power Plant (Block 1, 2, 3)",Gas,CCGT,2242,https://gso.org.my,Single Buyer TAAC 2024 (Revised January 2024),2026-12-23T13:49:28.687Z
+2043 Jan,JELS (Viva Solar Sdn Bhd),Solar,Solar,30,https://gso.org.my,Single Buyer TAAC 2024 (Revised January 2024),2026-12-23T13:49:28.687Z
+2043 Jan,MALS (Idiwan Solar Sdn Bhd),Solar,Solar,30,https://gso.org.my,Single Buyer TAAC 2024 (Revised January 2024),2026-12-23T13:49:28.687Z
+2043 Feb,KKLS (Edra Solar Sdn Bhd),Solar,Solar,50,https://gso.org.my,Single Buyer TAAC 2024 (Revised January 2024),2026-12-23T13:49:28.687Z
+2043 Mar,KMLS (BGMC BRAS Power Sdn Bhd),Solar,Solar,30,https://gso.org.my,Single Buyer TAAC 2024 (Revised January 2024),2026-12-23T13:49:28.687Z
+2043 Mar,KDLS (Solarpack Suria Sungai Petani Sdn Bhd),Solar,Solar,90.88,https://gso.org.my,Single Buyer TAAC 2024 (Revised January 2024),2026-12-23T13:49:28.687Z
+2043 May,PKLS (LSS3 Pekan Sdn Bhd),Solar,Solar,100,https://gso.org.my,Single Buyer TAAC 2024 (Revised January 2024),2026-12-23T13:49:28.687Z
+2043 Aug,KNLS (Kerian Solar Sdn Bhd),Solar,Solar,100,https://gso.org.my,Single Buyer TAAC 2024 (Revised January 2024),2026-12-23T13:49:28.687Z
+2043 Sep,MNLS (Coara Marang Sdn Bhd),Solar,Solar,100,https://gso.org.my,Single Buyer TAAC 2024 (Revised January 2024),2026-12-23T13:49:28.687Z
+2044 May,Jimah East Power Sdn Bhd,Coal,Thermal,2000,https://gso.org.my,Single Buyer TAAC 2024 (Revised January 2024),2026-12-23T13:49:28.687Z
+2045 Dec,S.J Hulu Terengganu,Water,Hydro,265,https://gso.org.my,Single Buyer TAAC 2024 (Revised January 2024),2026-12-23T13:49:28.687Z
+2045 Dec,S.J Ulu Jelai,Water,Hydro,372,https://gso.org.my,Single Buyer TAAC 2024 (Revised January 2024),2026-12-23T13:49:28.687Z
