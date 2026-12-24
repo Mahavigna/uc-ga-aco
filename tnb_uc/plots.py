@@ -474,35 +474,245 @@ def plot_cost_breakdown(grid, best_map, gso_pk, out_path):
     _footer(fig, grid.mode); fig.savefig(out_path, dpi=180); plt.close(fig)
 
 
+def plot_model_equations(grid, out_path):
+    """Fig 9: Complete expanded Level-1 scheduling & Level-2 cost equations, full symbol table, and model sources."""
+    is_gso = grid.has_real_gso_data
+    n, nb = grid.num_generators, grid.total_chromosome_bits
+    d_sym = r"D_{\mathrm{net}}(t)" if is_gso else r"D(t)"
+
+    fig = plt.figure(figsize=(16.8, 15.8) if is_gso else (16.8, 15.2))
+    fig.suptitle(
+        f"Complete 2-Level Mathematical Formulation, Expanded Equations, Symbol Definitions & Sources [{grid.mode.upper()}]",
+        fontsize=13.0, fontweight="bold", y=0.985,
+    )
+
+    # ---- Panel 1 (Top): Expanded Encoding, Level-1 Scheduling & Level-2 Cost Equations ----
+    ax_eq = fig.add_axes([0.02, 0.615, 0.96, 0.345])
+    ax_eq.set_facecolor("#f8fafc")
+    for sp in ax_eq.spines.values():
+        sp.set_edgecolor("#94a3b8"); sp.set_linewidth(1.15)
+    ax_eq.set_xticks([]); ax_eq.set_yticks([])
+
+    if is_gso:
+        enc_line = (
+            f"1. 4-Bit Encoding ({nb} bits, $2^{{{nb}}} = 5.44\\times 10^{{39}}$):   "
+            f"$q_i = 8b_{{i,3}} + 4b_{{i,2}} + 2b_{{i,1}} + b_{{i,0}} \\in \\{{0..15\\}}$,   "
+            f"$b_i = \\frac{{q_i}}{{15}} \\in [0,1]$,   "
+            f"$D_{{\\mathrm{{cut}},i}} = {grid.cut_in_base_mw:,.0f} + {grid.cut_in_step_mw:.0f}\\,q_i$ [MW]   "
+            f"($q_i=0$: always ON; $q_i=15$: always OFF)"
+        )
+    else:
+        enc_line = (
+            f"1. 4-Bit Encoding ({nb} bits, $2^{{{nb}}} = 1.10\\times 10^{{12}}$):   "
+            f"$q_i = 8b_{{i,3}} + 4b_{{i,2}} + 2b_{{i,1}} + b_{{i,0}} \\in \\{{0..15\\}}$,   "
+            f"$b_i = \\frac{{q_i}}{{15}} \\in [0,1]$,   "
+            f"$D_{{\\mathrm{{cut}},i}} = {grid.cut_in_base_mw:,.0f} + {grid.cut_in_step_mw:.0f}\\,q_i$ [MW]   "
+            f"(0 to 1,500 MW in 100 MW steps)"
+        )
+
+    l1_line1 = (
+        f"2. Level 1 — Commitment & Headroom Throttle (uc_model.py :: compute_daily_schedule):   "
+        f"$u_i(t) = u({d_sym} - D_{{\\mathrm{{cut}},i}}) \\in \\{{0,1\\}}$,   "
+        f"$C_{{\\mathrm{{on}}}}(t) = \\sum_{{i=1}}^{{{n}}} u_i(t) P_{{\\max,i}}$,   "
+        f"$\\alpha(t) = \\mathrm{{clip}}\\left(\\frac{{{d_sym} - \\sum_{{i=1}}^{{{n}}} u_i(t) P_{{\\min,i}}}}{{\\sum_{{i=1}}^{{{n}}} u_i(t)(P_{{\\max,i}} - P_{{\\min,i}})}},\\; 0,\\; 1\\right)$"
+    )
+    l1_line2 = (
+        f"    Expanded Scheduling Output:   "
+        f"$G_i(t) = u\\!\\left({d_sym} - ({grid.cut_in_base_mw:,.0f} + {grid.cut_in_step_mw:.0f}\\,q_i)\\right)"
+        f"\\left[P_{{\\min,i}} + \\alpha(t)(P_{{\\max,i}} - P_{{\\min,i}})\\right]$ [MW],     "
+        f"$S(\\mathbf{{b}}, t) = \\sum_{{i=1}}^{{{n}}} G_i(t)$ [MW]"
+    )
+
+    l2_line1 = (
+        f"3. Level 2 — Expanded Monolithic Daily Cost (uc_model.py :: compute_daily_cost_rm):   "
+        f"$C_{{\\mathrm{{RM}}}}(\\mathbf{{b}}) = C_{{\\mathrm{{fuel}}}} + C_{{\\mathrm{{maint}}}} + C_{{\\mathrm{{labour}}}} + C_{{\\mathrm{{startup}}}} + C_{{\\mathrm{{pen}}}}(\\mathbf{{b}})$ [RM/day]"
+    )
+    l2_line2 = (
+        f"    Operating Terms:   "
+        f"$C_{{\\mathrm{{fuel}}}} = \\sum_{{t=1}}^{{24}}\\sum_{{i=1}}^{{{n}}} u_i(t)\\left(a_i + b_i^{{\\mathrm{{fuel}}}}G_i(t) + c_i G_i(t)^2\\right)$,   "
+        f"$C_{{\\mathrm{{maint}}}} = \\sum_{{t=1}}^{{24}}\\sum_{{i=1}}^{{{n}}} \\mathrm{{VOM}}_i\\,G_i(t)$,   "
+        f"$C_{{\\mathrm{{labour}}}} = \\sum_{{t=1}}^{{24}}\\sum_{{i=1}}^{{{n}}} \\mathrm{{Lab}}_i\\,u_i(t)$,   "
+        f"$C_{{\\mathrm{{startup}}}} = \\sum_{{t=1}}^{{24}}\\sum_{{i=1}}^{{{n}}} \\mathrm{{SU}}_i\\,u_i(t)(1 - u_i(t-1))$"
+    )
+
+    hydro_exp = (
+        f" + {grid.penalty_hydro_excess_rm_per_mwh:,.0f}\\,\\max\\!\\left(0,\\;E_{{\\mathrm{{hydro}}}} - {grid.hydro_daily_cap_mwh:,.0f}\\right)$"
+        if grid.hydro_daily_cap_mwh is not None else "$"
+    )
+    l2_line3 = (
+        f"    Expanded Guardrail Penalties:   "
+        f"$C_{{\\mathrm{{pen}}}} = "
+        f"{grid.penalty_blackout_rm_per_mwh:,.0f}\\sum_{{t=1}}^{{24}}\\max(0,\\,{d_sym}-S(t)) + "
+        f"{grid.penalty_reserve_deficit_rm_per_mwh:,.0f}\\sum_{{t=1}}^{{24}}\\max(0,\\,1.10{d_sym}-C_{{\\mathrm{{on}}}}(t)) + "
+        f"{grid.penalty_wasted_capacity_rm_per_mwh:,.0f}\\sum_{{t=1}}^{{24}}\\max(0,\\,C_{{\\mathrm{{on}}}}(t)-1.10{d_sym}) + "
+        f"{grid.penalty_overgeneration_rm_per_mwh:,.0f}\\sum_{{t=1}}^{{24}}\\max(0,\\,S(t)-{d_sym})"
+        f"{hydro_exp}"
+    )
+
+    ax_eq.text(0.015, 0.915, enc_line, ha="left", va="center", fontsize=8.8, color="#0f172a", transform=ax_eq.transAxes)
+    ax_eq.axhline(0.830, color="#cbd5e1", lw=0.9)
+    ax_eq.text(0.015, 0.725, l1_line1, ha="left", va="center", fontsize=8.6, color="#0f172a", transform=ax_eq.transAxes)
+    ax_eq.text(0.015, 0.565, l1_line2, ha="left", va="center", fontsize=8.8, color="#1e3a8a", transform=ax_eq.transAxes)
+    ax_eq.axhline(0.480, color="#cbd5e1", lw=0.9)
+    ax_eq.text(0.015, 0.405, l2_line1, ha="left", va="center", fontsize=8.9, fontweight="bold", color="#0f172a", transform=ax_eq.transAxes)
+    ax_eq.text(0.015, 0.255, l2_line2, ha="left", va="center", fontsize=8.4, color="#0f172a", transform=ax_eq.transAxes)
+    ax_eq.text(0.015, 0.095, l2_line3, ha="left", va="center", fontsize=8.1, color="#334155", transform=ax_eq.transAxes)
+
+    # ---- Panel 2 (Middle): Full Symbol & Coefficient Definitions Table ----
+    ax_tbl = fig.add_axes([0.02, 0.145, 0.96, 0.452])
+    ax_tbl.axis("off")
+
+    if is_gso:
+        src_mod = "model_gso.py"
+        sym_rows = [
+            ("$b_{i,3..0}$",       "4 binary bits (MSB to LSB) encoding station $i$",                     "{0, 1}",       "algorithms.py :: chromosome[i]",                 "Shared 4-bit binary gene encoding"),
+            ("$q_i$",              "4-bit integer threshold index ($8b_{i,3}+4b_{i,2}+2b_{i,1}+b_{i,0}$)", "0..15",      "algorithms.py / uc_model.py :: q_values[i]",     "Direct C-style 4-bit unsigned integer"),
+            ("$D_{\\mathrm{cut},i}$", "Cut-in demand threshold ($12,600 + 600 q_i$)",                     "MW",           "uc_model.py :: cut_in_thresholds_mw[i]",         "Derived from 31-day GSO net load [12,698..21,509 MW]"),
+            ("$D_{\\mathrm{net}}(t)$", "Hourly net dispatchable demand ($D_{\\mathrm{gross}} - P_{\\mathrm{solar}}$)", "MW", f"{src_mod} :: net_demand_mw",                "GSO SystemDemand & CurrentGen CSVs (Nov 2026)"),
+            ("$u_i(t)$",           "Heaviside unit-step ON/OFF state ($1$ if $D_{\\mathrm{net}}(t)\\geq D_{\\mathrm{cut},i}$)", "{0, 1}", "uc_model.py :: commitment_matrix[h][i]", "Level-1 rule (compute_daily_schedule)"),
+            ("$P_{\\min,i},P_{\\max,i}$", "Minimum stable output & rated capacity of station $i$",        "MW",           f"{src_mod} :: min_power_mw, max_power_mw",       "GSO TAAC 2024 CSV + ST Malaysian ESI $P_{\\min}$ ratios"),
+            ("$\\alpha(t)$",       "Fleet-wide online headroom throttle shared by all ON stations",       "[0, 1]",       "uc_model.py :: hourly_alpha[h]",                 "Closed-form power-balance throttle (Level 1)"),
+            ("$G_i(t),\\,S(\\mathbf{b},t)$", "Station $i$ dispatched power & total fleet supply $\\sum G_i(t)$", "MW",    "uc_model.py :: dispatch_matrix, hourly_supply_mw", "Level-1 scheduled generation (compute_daily_schedule)"),
+            ("$C_{\\mathrm{on}}(t)$", "Total synchronized online capacity ($\\sum u_i(t)P_{\\max,i}$)",   "MW",           "uc_model.py :: hourly_online_capacity_mw[h]",    "Checked against $1.10 D_{\\mathrm{net}}(t)$ (10% reserve)"),
+            ("$a_i$",              "Fixed no-load fuel cost while station $i$ is synchronized",           "RM/h",         f"{src_mod} :: fuel_no_load_rm_per_hour",         "Vaisakh (2011) Eq.(1); ST/TNB class rate $\\times P_{\\max}$"),
+            ("$b_i^{\\mathrm{fuel}}$", "Linear fuel cost rate (heat rate $\\times$ RP4 fuel price)",      "RM/MWh",       f"{src_mod} :: fuel_linear_rm_per_mwh",           "ST heat rate $\\times$ Single Buyer RP4 coal/gas tariff"),
+            ("$c_i$",              "Quadratic thermal fuel-curve curvature ($0.004 b_i^{\\mathrm{fuel}}/P_{\\max,i}$)", "RM/MW$^2$h", f"{src_mod} :: fuel_quadratic_rm_per_mw2_hour", "Vaisakh (2011) Eq.(1) convex proxy (0 for Hydro)"),
+            ("$\\mathrm{VOM}_i$",  "Variable operations & maintenance cost per MWh generated",            "RM/MWh",       f"{src_mod} :: variable_maintenance_rm_per_mwh",  "ST Malaysian ESI & TNB plant-class O&M proxies"),
+            ("$\\mathrm{Lab}_i$",  "Active shift crew labour cost per synchronized hour",                 "RM/h",         f"{src_mod} :: labour_cost_rm_per_hour",          "ST Malaysian ESI & TNB shift-crew proxies"),
+            ("$\\mathrm{SU}_i$",   "Startup cost paid when $u_i(t)(1-u_i(t-1))=1$ (OFF $\\to$ ON)",       "RM/start",     f"{src_mod} :: startup_cost_rm",                  "Vaisakh (2011) Eq.(1); ST/TNB class rate $\\times P_{\\max}$"),
+            ("Unmet / ResDef",     "24h blackout energy ($D_{\\mathrm{net}}-S$) & 10% N-1 reserve deficit", "MWh/d",      "uc_model.py :: unmet_demand, reserve_deficit",   "Penalties: RM 50,000 & RM 10,000 / MWh (Vaisakh Eq.3)"),
+            ("Waste / Spill / $E_{\\mathrm{hydro}}$", "Excess cap $>1.1D_{\\mathrm{net}}$, min-load spill & hydro cap (18 GWh)", "MWh/d", "uc_model.py :: wasted_cap, spill, hydro_energy", "Penalties: RM 50, RM 20,000 & RM 2,000 / MWh"),
+        ]
+    else:
+        src_mod = "model_kazarlis.py"
+        sym_rows = [
+            ("$b_{i,3..0}$",       "4 binary bits (MSB to LSB) encoding generator unit $i$",              "{0, 1}",       "algorithms.py :: chromosome[i]",                 "Shared 4-bit binary gene encoding"),
+            ("$q_i$",              "4-bit integer threshold index ($8b_{i,3}+4b_{i,2}+2b_{i,1}+b_{i,0}$)", "0..15",      "algorithms.py / uc_model.py :: q_values[i]",     "Direct C-style 4-bit unsigned integer"),
+            ("$D_{\\mathrm{cut},i}$", "Cut-in demand threshold ($0 + 100 q_i$, 0..1,500 MW)",             "MW",           "uc_model.py :: cut_in_thresholds_mw[i]",         "District X peak load 1,500 MW / 15 steps"),
+            ("$D(t)$",             "Hourly system demand (District X: 700..1,500..800 MW)",               "MW",           f"{src_mod} :: KAZARLIS_HOURLY_DEMAND_MW",        "Kazarlis et al. (1996); Sarjiya et al. (2015) Table III"),
+            ("$u_i(t)$",           "Heaviside unit-step ON/OFF state ($1$ if $D(t)\\geq D_{\\mathrm{cut},i}$)", "{0, 1}", "uc_model.py :: commitment_matrix[h][i]",         "Level-1 rule (compute_daily_schedule)"),
+            ("$P_{\\min,i},P_{\\max,i}$", "Minimum stable output & rated capacity of unit $i$",           "MW",           f"{src_mod} :: KAZARLIS_GENERATOR_TABLE",         "Kazarlis (1996); Vaisakh (2011) Table 2; Sarjiya Table II"),
+            ("$\\alpha(t)$",       "Fleet-wide online headroom throttle shared by all ON units",          "[0, 1]",       "uc_model.py :: hourly_alpha[h]",                 "Closed-form power-balance throttle (Level 1)"),
+            ("$G_i(t),\\,S(\\mathbf{b},t)$", "Unit $i$ dispatched power & total fleet supply $\\sum G_i(t)$", "MW",       "uc_model.py :: dispatch_matrix, hourly_supply_mw", "Level-1 scheduled generation (compute_daily_schedule)"),
+            ("$C_{\\mathrm{on}}(t)$", "Total synchronized online capacity ($\\sum u_i(t)P_{\\max,i}$)",   "MW",           "uc_model.py :: hourly_online_capacity_mw[h]",    "Checked against $1.10 D(t)$ (10% N-1 spinning reserve)"),
+            ("$a_i$",              "Fixed no-load fuel cost while unit $i$ is synchronized",              "RM/h",         f"{src_mod} :: fuel_no_load_rm_per_hour",         "Kazarlis (1996); Vaisakh (2011) Eq.(1) & Table 2"),
+            ("$b_i^{\\mathrm{fuel}}$", "Linear marginal fuel cost rate of unit $i$",                      "RM/MWh",       f"{src_mod} :: fuel_linear_rm_per_mwh",           "Kazarlis (1996); Vaisakh (2011) Table 2; Sarjiya Eq.(2)"),
+            ("$c_i$",              "Quadratic thermal fuel-curve curvature coefficient",                  "RM/MW$^2$h",   f"{src_mod} :: fuel_quadratic_rm_per_mw2_hour",   "Verbatim from Vaisakh (2011) Table 2 & Sarjiya Table II"),
+            ("$\\mathrm{VOM}_i$",  "Variable operations & maintenance cost per MWh generated",            "RM/MWh",       f"{src_mod} :: variable_maintenance_rm_per_mwh",  "Malaysian ST/TNB thermal O&M proxies (st.gov.my)"),
+            ("$\\mathrm{Lab}_i$",  "Active shift crew labour cost per synchronized hour",                 "RM/h",         f"{src_mod} :: labour_cost_rm_per_hour",          "Malaysian ST/TNB shift-crew proxies (st.gov.my)"),
+            ("$\\mathrm{SU}_i$",   "Hot-startup cost paid when $u_i(t)(1-u_i(t-1))=1$ (OFF $\\to$ ON)",   "RM/start",     f"{src_mod} :: startup_cost_rm",                  "Kazarlis (1996); Vaisakh (2011) Eq.(1) & Table 2"),
+            ("Unmet / ResDef",     "24h blackout energy ($D-S$) & 10% N-1 reserve deficit ($1.1D-C_{\\mathrm{on}}$)", "MWh/d", "uc_model.py :: unmet_demand, reserve_deficit", "Penalties: RM 5,000 & RM 1,500 / MWh (Vaisakh Eq.3)"),
+            ("Waste / Spill",      "Excess online cap ($C_{\\mathrm{on}}-1.1D$) & min-load overgeneration ($S-D$)", "MWh/d", "uc_model.py :: wasted_cap, overgeneration_spill", "Penalties: RM 25 & RM 2,000 / MWh"),
+        ]
+
+    col_labels = ["Symbol", "Physical Meaning / Mathematical Definition", "Unit", "Code Module & Variable", "Primary Source / Citation"]
+    raw_w = [0.11, 0.31, 0.075, 0.235, 0.27]
+    row_bg = [["#ffffff" if r % 2 == 0 else "#f1f5f9"] * 5 for r in range(len(sym_rows))]
+
+    tbl = ax_tbl.table(
+        cellText=sym_rows, colLabels=col_labels, cellColours=row_bg,
+        colWidths=raw_w, bbox=[0.0, 0.0, 1.0, 1.0], cellLoc="left",
+    )
+    tbl.auto_set_font_size(False); tbl.set_fontsize(8.4)
+    for (r, c), cell in tbl.get_celld().items():
+        cell.set_edgecolor("#cbd5e1")
+        if r == 0:
+            cell.set_facecolor("#1e293b")
+            cell.set_text_props(color="white", fontweight="bold", ha="center", fontsize=8.8)
+        elif c in (0, 2):
+            cell.set_text_props(ha="center", fontweight="bold" if c == 0 else "normal")
+
+    # ---- Panel 3 (Bottom): Complete Model Sources & Citations Box ----
+    ax_src = fig.add_axes([0.02, 0.032, 0.96, 0.098])
+    ax_src.set_facecolor("#f8fafc")
+    for sp in ax_src.spines.values():
+        sp.set_edgecolor("#94a3b8"); sp.set_linewidth(1.0)
+    ax_src.set_xticks([]); ax_src.set_yticks([])
+
+    if is_gso:
+        src_lines = [
+            "Model Sources & Citations (100% Malaysia-Only Real Grid Data + Academic UC Formulation):",
+            "• Real Power Stations & Telemetry (3 local CSVs in tnb_uc/): GSO Malaysia TAAC 2024 PowerStation (33 dispatchable + 22 solar), SystemDemand & CurrentGen Nov 2026 — https://www.gso.org.my/SystemData/",
+            "• Regulated RP4 (2025–2027) Tariffs & Plant-Class Parameters: Single Buyer Malaysia (https://www.singlebuyer.com.my/), Suruhanjaya Tenaga Malaysian ESI (https://www.st.gov.my/, https://myenergystats.st.gov.my), TNB (https://www.tnb.com.my/)",
+            "• Quadratic Fuel & UC Objective Structure: Kazarlis et al. (1996) IEEE Trans. Power Syst. 11(1); Vaisakh & Srinivas (2011) Appl. Soft Comput. 11(2) Eq.(1)–(4); Sarjiya et al. (2015) JATIT 72(3) Eq.(1)–(5); Dorigo & Di Caro (1999) ACO",
+        ]
+    else:
+        src_lines = [
+            "Model Sources & Citations (Academic 10-Unit Benchmark + Malaysian O&M Cost Proxies):",
+            "• 10-Unit Thermal Fleet & 24h Load Profile (700–1,500 MW): Kazarlis, Bakirtzis & Petridis (1996) IEEE Trans. Power Syst. 11(1), 83–92; reproduced in Vaisakh & Srinivas (2011) Table 2 & Sarjiya et al. (2015) Tables II–III",
+            "• Quadratic Fuel & Startup Cost Formulation: Vaisakh & Srinivas (2011) Appl. Soft Comput. 11(2), 2863–2870 Eq.(1)–(4); Sarjiya, Mulyawan & Sudiarso (2015) JATIT 72(3), 394–403 Eq.(1)–(5); Dorigo & Di Caro (1999) ACO",
+            "• Malaysian O&M & Shift Labour Proxies (VOM, Lab) & District X Factors: Suruhanjaya Tenaga Malaysian ESI Statistics (https://www.st.gov.my/) & Tenaga Nasional Berhad (https://www.tnb.com.my/)",
+        ]
+
+    y_src = [0.84, 0.59, 0.35, 0.12]
+    for idx, line in enumerate(src_lines):
+        ax_src.text(
+            0.012, y_src[idx], line, ha="left", va="center",
+            fontsize=8.2 if idx == 0 else 7.8,
+            fontweight="bold" if idx == 0 else "normal",
+            color="#0f172a" if idx == 0 else "#334155",
+            transform=ax_src.transAxes,
+        )
+
+    fig.savefig(out_path, dpi=180); plt.close(fig)
+
+
 def plot_chromosomes(grid, best_map, sched, out_path):
-    """Fig 9: Best-of-N decoded binary -> decimal -> cut-in MW + Avg alpha table + Heaviside equation."""
+    """Fig 9b: Best-of-N decoded chromosomes + Avg alpha table + 3 concise base equations (Encoding, Scheduling, Cost)."""
     is_gso = grid.has_real_gso_data
     n, nb = grid.num_generators, grid.total_chromosome_bits
     ga_b, ac_b = best_map["GA"], best_map["ACO"]
     _, _, ga_a = _compute_alpha_series(grid, sched, "ga_g")
     _, _, ac_a = _compute_alpha_series(grid, sched, "aco_g")
 
-    fig = plt.figure(figsize=(17.5, 14.2) if is_gso else (16.0, 9.6))
-    fig.suptitle(f"Best-of-N Decoded {nb}-Bit Chromosomes, Throttle $\\alpha(t)$ & Heaviside Equation [{grid.mode.upper()}]",
-                 fontsize=12.6, fontweight="bold", y=0.978 if is_gso else 0.968)
+    fig = plt.figure(figsize=(17.2, 15.6) if is_gso else (15.8, 10.6))
+    fig.suptitle(
+        f"Best-of-N Decoded {nb}-Bit Chromosomes & Base Equations [{grid.mode.upper()}]",
+        fontsize=13.0, fontweight="bold", y=0.984 if is_gso else 0.975,
+    )
 
+    d_sym = r"D_{\mathrm{net}}(t)" if is_gso else r"D(t)"
     if is_gso:
         s1 = f"Best GA (seed={ga_b['best_seed']}): Train RM {float(ga_b['train_rm_day'])/1e6:.2f}M/d | Peak RM {float(ga_b['peak_total_rm'])/1e6:.2f}M | 31d Avg RM {float(ga_b['month31_mean_total_rm'])/1e6:.2f}M/d ({ga_b['month31_zero_blackout_days']}/31 ZB) | $\\alpha(t)\\in[{min(ga_a):.2f},{max(ga_a):.2f}]$"
         s2 = f"Best ACO (seed={ac_b['best_seed']}): Train RM {float(ac_b['train_rm_day'])/1e6:.2f}M/d | Peak RM {float(ac_b['peak_total_rm'])/1e6:.2f}M | 31d Avg RM {float(ac_b['month31_mean_total_rm'])/1e6:.2f}M/d ({ac_b['month31_zero_blackout_days']}/31 ZB) | $\\alpha(t)\\in[{min(ac_a):.2f},{max(ac_a):.2f}]$"
-        s3 = f"Equation: $S(\\mathbf{{b}},t)=\\sum_{{i=1}}^{{{n}}}\\, u\\!\\left(D_{{\\mathrm{{net}}}}(t)-({grid.cut_in_base_mw:,.0f}+{grid.cut_in_step_mw:.0f}\\,q_i)\\right)\\!\\left[P_{{\\min,i}}+\\alpha(t)(P_{{\\max,i}}-P_{{\\min,i}})\\right]$,   $q_i=8b_{{i,3}}+4b_{{i,2}}+2b_{{i,1}}+b_{{i,0}}$"
     else:
         s1 = f"Best GA (seed={ga_b['best_seed']}): RM {float(ga_b['peak_total_rm']):,.2f}/day | Waste = {float(ga_b['peak_waste_mwh']):,.0f} MWh | Uptime = {ga_b['peak_uptime_h']} unit-h | $\\alpha(t)\\in[{min(ga_a):.2f},{max(ga_a):.2f}]$"
         s2 = f"Best ACO (seed={ac_b['best_seed']}): RM {float(ac_b['peak_total_rm']):,.2f}/day | Waste = {float(ac_b['peak_waste_mwh']):,.0f} MWh | Uptime = {ac_b['peak_uptime_h']} unit-h | $\\alpha(t)\\in[{min(ac_a):.2f},{max(ac_a):.2f}]$"
-        s3 = f"Equation: $S(\\mathbf{{b}},t)=\\sum_{{i=1}}^{{{n}}}\\, u\\!\\left(D(t)-({grid.cut_in_base_mw:,.0f}+{grid.cut_in_step_mw:.0f}\\,q_i)\\right)\\!\\left[P_{{\\min,i}}+\\alpha(t)(P_{{\\max,i}}-P_{{\\min,i}})\\right]$,   $q_i=8b_{{i,3}}+4b_{{i,2}}+2b_{{i,1}}+b_{{i,0}}$"
 
-    ax_box = fig.add_axes([0.04, 0.855 if is_gso else 0.755, 0.92, 0.095 if is_gso else 0.16])
+    eq_enc = (
+        f"1. Encoding:   "
+        f"$q_i = 8b_{{i,3}} + 4b_{{i,2}} + 2b_{{i,1}} + b_{{i,0}} \\in \\{{0..15\\}},\\quad "
+        f"D_{{\\mathrm{{cut}},i}} = {grid.cut_in_base_mw:,.0f} + {grid.cut_in_step_mw:.0f}\\,q_i$ [MW]"
+    )
+    eq_sched = (
+        f"2. Scheduling:   "
+        f"$u_i(t) = u({d_sym} - D_{{\\mathrm{{cut}},i}}),\\quad "
+        f"G_i(t) = u_i(t)\\,[P_{{\\min,i}} + \\alpha(t)(P_{{\\max,i}} - P_{{\\min,i}})],\\quad "
+        f"S(\\mathbf{{b}}, t) = \\sum_{{i=1}}^{{{n}}} G_i(t)$ [MW]"
+    )
+    eq_cost = (
+        f"3. Cost:   "
+        f"$C_{{\\mathrm{{RM}}}}(\\mathbf{{b}}) = \\sum_{{t=1}}^{{24}}\\sum_{{i=1}}^{{{n}}} "
+        f"\\left[u_i(t)\\left(a_i + b_i^{{\\mathrm{{fuel}}}}G_i(t) + c_i G_i(t)^2\\right) "
+        f"+ \\mathrm{{VOM}}_i\\,G_i(t) + \\mathrm{{Lab}}_i\\,u_i(t) + \\mathrm{{SU}}_i\\,u_i(t)(1 - u_i(t-1))\\right] + C_{{\\mathrm{{pen}}}}(\\mathbf{{b}})$"
+    )
+
+    ax_box = fig.add_axes([0.015, 0.808 if is_gso else 0.708, 0.97, 0.155 if is_gso else 0.240])
     ax_box.set_facecolor("#f8fafc")
     for sp in ax_box.spines.values():
-        sp.set_edgecolor("#94a3b8"); sp.set_linewidth(1.0)
+        sp.set_edgecolor("#94a3b8"); sp.set_linewidth(1.1)
     ax_box.set_xticks([]); ax_box.set_yticks([])
-    ax_box.text(0.5, 0.52, f"{s1}\n{s2}\n{s3}", ha="center", va="center", fontsize=8.6 if is_gso else 8.8, linespacing=1.65, transform=ax_box.transAxes)
 
-    ax = fig.add_axes([0.015, 0.045 if is_gso else 0.085, 0.97, 0.795 if is_gso else 0.65])
+    fs_sum = 9.2 if is_gso else 9.4
+    fs_eq  = 9.0 if is_gso else 9.2
+    ax_box.text(0.5, 0.900, s1,       ha="center", va="center", fontsize=fs_sum, fontweight="bold", color="#1e3a8a", transform=ax_box.transAxes)
+    ax_box.text(0.5, 0.765, s2,       ha="center", va="center", fontsize=fs_sum, fontweight="bold", color="#991b1b", transform=ax_box.transAxes)
+    ax_box.axhline(0.670, color="#cbd5e1", lw=0.9)
+    ax_box.text(0.5, 0.540, eq_enc,   ha="center", va="center", fontsize=fs_eq,  color="#0f172a", transform=ax_box.transAxes)
+    ax_box.text(0.5, 0.345, eq_sched, ha="center", va="center", fontsize=fs_eq,  color="#0f172a", transform=ax_box.transAxes)
+    ax_box.text(0.5, 0.145, eq_cost,  ha="center", va="center", fontsize=fs_eq,  color="#0f172a", transform=ax_box.transAxes)
+
+    ax = fig.add_axes([0.015, 0.042 if is_gso else 0.075, 0.97, 0.752 if is_gso else 0.612])
     ax.axis("off")
 
     raw_widths = [0.038, 0.165, 0.078, 0.056, 0.056, 0.038, 0.080, 0.044, 0.058, 0.056, 0.038, 0.080, 0.044, 0.058]
@@ -642,7 +852,8 @@ def plot_all(grid, base_dir, pop_size, epochs, p_mut, rho, gso_pk=None):
         os.path.join(base_dir, f"{pref}fig6_schedule_ga.png"),
         os.path.join(base_dir, f"{pref}fig7_schedule_aco.png"),
         os.path.join(base_dir, f"{pref}fig8_cost_breakdown.png"),
-        os.path.join(base_dir, f"{pref}fig9_chromosomes_equations.png"),
+        os.path.join(base_dir, f"{pref}fig9_equations_and_definitions.png"),
+        os.path.join(base_dir, f"{pref}fig9b_chromosomes.png"),
     ]
     plot_convergence(grid, pop_size, epochs, conv, best_map, len(per_seed), outputs[0])
     plot_boxplot(grid, pop_size, epochs, p_mut, rho, per_seed, best_map, outputs[1])
@@ -653,7 +864,8 @@ def plot_all(grid, base_dir, pop_size, epochs, p_mut, rho, gso_pk=None):
     plot_schedule(grid, sched, best_map, "GA", outputs[6])
     plot_schedule(grid, sched, best_map, "ACO", outputs[7])
     plot_cost_breakdown(grid, best_map, gso_pk, outputs[8])
-    plot_chromosomes(grid, best_map, sched, outputs[9])
+    plot_model_equations(grid, outputs[9])
+    plot_chromosomes(grid, best_map, sched, outputs[10])
 
     if grid.has_real_gso_data:
         p10 = os.path.join(base_dir, f"{pref}fig10_fuel_mix_vs_gso.png")

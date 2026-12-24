@@ -32,31 +32,40 @@ python3 tnb_uc/main.py --mode both --plot-only    # Re-render all PNGs from CSVs
 - **Symmetric Selection Pressure (`20%` vs. `20%`)**:
   - **GA (`algorithms.py`)**: `GA_KILL_FRAC = 0.80` (`GA_KEEP_TOP = 20` survivors retained per generation), `P_CROSSOVER = 0.85`, tuned defaults `GA_PMUT = {"kazarlis": 0.10, "gso": 0.025}`, sweep `GA_PMUT_SWEEP = {"kazarlis": (0.005, 0.020, 0.050, 0.100, 0.200), "gso": (0.005, 0.015, 0.025, 0.050, 0.100)}`.
   - **ACO (`algorithms.py`)**: `ACO_ELITE_FRAC = 0.20` (`ACO_ELITE_TOP = 20` elite ants deposit per epoch), `TAU_MIN = 0.05`, `ACO_Q_DEPOSIT = {"kazarlis": 1e6, "gso": 1e8}`, tuned defaults `ACO_RHO = {"kazarlis": 0.20, "gso": 0.60}`, sweep `ACO_RHO_SWEEP = (0.05, 0.10, 0.20, 0.40, 0.60, 0.80, 1.0)`.
-- **Dependencies**: Python 3 standard library (`argparse`, `collections`, `concurrent.futures`, `csv`, `os`, `random`, `time`), `numpy`, `pandas`, and `matplotlib`. No external metaheuristic libraries are used.
+- **Dependencies**: Python 3 standard library (`argparse`, `concurrent.futures`, `csv`, `dataclasses`, `math`, `os`, `random`, `time`), `pandas` (Mode B CSV loading only), `numpy` and `matplotlib` (plotting only). No external metaheuristic libraries are used.
 
 ---
 
 ## 2. Software Architecture & Design Rationale (`tnb_uc/`)
 
-The codebase is organized into five single-responsibility modules with acyclic imports:
+The codebase is organized into seven single-responsibility, C-style procedural modules inside one flat folder with strictly acyclic imports:
 
 ```
-                  main.py  (CLI mode selector & pipeline runner)
-        ┌────────────┼────────────┬──────────────┐
-        ▼            ▼            ▼              ▼
-   uc_model.py  algorithms.py   sweep.py      plots.py
-   (0 local     (imports only   (imports      (0 local
-    imports)     uc_model)       uc_model &    imports;
-                                 algorithms)   reads CSVs)
+                         main.py  (CLI mode selector & pipeline runner)
+       ┌────────────┬────────────┼────────────┬────────────┬──────────┐
+       ▼            ▼            ▼            ▼            ▼          ▼
+ model_kazarlis.py  model_gso.py  algorithms.py  sweep.py   plots.py
+ (10-unit data;     (3 GSO CSVs   (Random/GA/    (baselines (0 local
+  imports only       + RP4 rates;  ACO; imports   & pool;    imports;
+  uc_model)          imports only  only uc_model) uc_model,  reads CSVs)
+                     uc_model)                    model_gso,
+                                                  algorithms)
+       └────────────┴────────────┴────────────┘
+                                 ▼
+                           uc_model.py
+          (shared structs + Level-1 schedule + Level-2 cost;
+           0 local imports, pure stdlib, zero pandas)
 ```
 
 | Module | Contents & Architectural Rationale | Local Imports |
 |---|---|---|
-| `uc_model.py` | Immutable data structs (`Generator`, `DayProfile`, `GridModel`), `pandas` CSV loaders for GSO telemetry and Kazarlis parameters, 4-bit threshold mapping (`dcut_from_q`, `dcut_from_b`), and the unified Level-1/Level-2 evaluator (`simulate_day`). Kept strictly free of optimizer hyperparameters and plotting code so the physical power-system model can be verified independently. | None |
-| `algorithms.py` | Top-of-file global constants (C `#define` style, zero configuration classes) and from-scratch `run_random`, `run_ga`, `run_aco`. Separating algorithm operators from experimental orchestration guarantees identical fitness calls and zero hidden state between GA, ACO, and Random. | `uc_model` |
-| `sweep.py` | Dynamic manual baseline builder (`get_manual_baseline`), fleet audit, manual scenario sweeps, cross-OS multi-core `ProcessPoolExecutor` workers (`_init_worker`, `_job_run`), multi-seed execution (`run_multi_seed`), unified parallel parameter sweeps with live `as_completed` progress/ETA (`run_param_sweeps`), and CSV export. Isolating parallelism and I/O here keeps `algorithms.py` pure and spawn-safe across Linux, Windows, and macOS. | `uc_model`, `algorithms` |
+| `uc_model.py` | Immutable data structs (`Generator`, `DayProfile`, `GridModel`), 4-bit threshold mapping (`cut_in_thresholds_from_integers`, `cut_in_thresholds_from_fractions`), and explicit separated Level-1 (`compute_daily_schedule`) and Level-2 (`compute_daily_cost_rm`) functions composed by `simulate_day`. Contains zero dataset constants and zero `pandas` I/O so the shared physical power-system equations can be audited independently. | None |
+| `model_kazarlis.py` | Mode A academic benchmark data table (`KAZARLIS_GENERATOR_TABLE`, `KAZARLIS_HOURLY_DEMAND_MW`, `DISTRICT_X_SECTOR_PEAKS_MW`) and `load_kazarlis_grid()`. Separating Mode A from Mode B allows independent verification of every Kazarlis (1996) parameter on a single screen. | `uc_model` |
+| `model_gso.py` | Mode B Peninsular Malaysia grid loader (`load_gso_grid()`), Malaysian RP4 tariff constants, `MALAYSIA_PLANT_CLASS_PARAMETERS`, station classification/shortening helpers, 3 local GSO CSV paths, and `actual_gso_operating_cost_rm()`. Isolates all `pandas` ingestion and Malaysia-specific tariffs in one module. | `uc_model` |
+| `algorithms.py` | Top-of-file global constants (C `#define` style, zero configuration classes) and plain C-style `run_random`, `run_ga`, `run_aco`. Separating algorithm operators from experimental orchestration guarantees identical fitness calls and zero hidden state between GA, ACO, and Random. | `uc_model` |
+| `sweep.py` | Plain C-style manual baseline builder (`get_manual_baseline`), fleet audit, manual scenario sweeps, cross-OS multi-core `ProcessPoolExecutor` workers (`init_worker`, `execute_worker_job`), multi-seed execution (`run_multi_seed`), unified parallel parameter sweeps with live `as_completed` progress/ETA (`run_param_sweeps`), and CSV export. | `uc_model`, `model_gso`, `algorithms` |
 | `plots.py` | Pure visualization module (`SOURCE_FOOTERS` + standalone figure functions called by `plot_all()`). Reading strictly from exported CSVs decouples figure generation from optimization, enabling instant re-plotting (`--plot-only`) and full numerical auditability. | None |
-| `main.py` | Single entry point exposing `--mode`, `--seeds`, and `--plot-only`. | All four modules |
+| `main.py` | Single entry point exposing `--mode`, `--seeds`, and `--plot-only`. | All six modules |
 
 ---
 
@@ -79,9 +88,9 @@ Representing each gene directly as an integer in `0..15` eliminates intermediate
   `lo_mask = (1 << (4 - offset)) - 1`, `hi_mask = 0b1111 ^ lo_mask`, `mid = (p1[idx] & hi_mask) | (p2[idx] & lo_mask)`.
 - **GA Mutation**: Direct XOR bit flip `child[i] ^= (1 << bit)` for `bit in 0..3`.
 - **ACO Sampling & Deposit**: Bitwise construction `word |= (1 << bit)` from slot probability $w_{1,i,k}/(w_{0,i,k}+w_{1,i,k})$; evaporation $w \leftarrow \max(\tau_{\min}, (1-\rho)w)$; elite deposit $Q/(C_{\mathrm{RM}}+1)$ selected via `(word >> bit) & 1`.
-- **Cross-OS Parallelism**: `MAX_WORKERS = min(cpu_count, 61)` on Windows (`WaitForMultipleObjects` ceiling) and `cpu_count` on Linux/macOS. `GridModel` is serialized once per worker via `initializer=_init_worker`.
+- **Cross-OS Parallelism**: `MAX_WORKERS = min(CPU_COUNT, 61)` on Windows (`WaitForMultipleObjects` ceiling) and `CPU_COUNT` on Linux/macOS. `GridModel` is serialized once per worker via `initializer=init_worker`.
 
-### 3.3 Level 1 — Closed-Form Heaviside Scheduling & Headroom Throttle (`uc_model.py :: simulate_day`)
+### 3.3 Level 1 — Closed-Form Heaviside Scheduling & Headroom Throttle (`uc_model.py :: compute_daily_schedule`)
 With Heaviside unit step $u(x) = 1$ for $x \ge 0$ else $0$ and net dispatchable demand $D_{\mathrm{net}}(t) = D(t) - P_{\mathrm{solar}}(t)$:
 
 $$u_i(t) = u\!\big(D_{\mathrm{net}}(t) - D_{\mathrm{cut},i}\big), \qquad \alpha(t) = \mathrm{clip}\!\left(\frac{D_{\mathrm{net}}(t)-\sum_{i=1}^{N} u_i(t) P_{\min,i}}{\sum_{i=1}^{N} u_i(t)(P_{\max,i}-P_{\min,i})},\; 0,\; 1\right)$$
@@ -90,11 +99,37 @@ $$G_i(t) = u_i(t)\cdot\Big[P_{\min,i} + \alpha(t)(P_{\max,i}-P_{\min,i})\Big], \
 
 At any hour $t$, $\alpha(t) \in [0, 1]$ is a single fleet-wide online headroom throttle shared by all committed units, guaranteeing $\sum_i G_i(t) = D_{\mathrm{net}}(t)$ in $O(N)$ closed form whenever $\sum u_i P_{\min,i} \le D_{\mathrm{net}}(t) \le \sum u_i P_{\max,i}$.
 
-### 3.4 Level 2 — Monolithic Daily Cost in RM (`uc_model.py :: simulate_day`)
+### 3.4 Level 2 — Monolithic Daily Cost in RM (`uc_model.py :: compute_daily_cost_rm`)
 
 $$C_{\mathrm{RM}}(\mathbf{b}) = \sum_{t=1}^{24}\sum_{i=1}^{N}\Big[u_i(t)\big(a_i + b_i^{\mathrm{fuel}}G_i(t) + c_i G_i(t)^2\big) + SU_i\,u_i(t)(1-u_i(t-1)) + \mathrm{VOM}_i\,G_i(t) + \mathrm{Lab}_i\,u_i(t)\Big] + C_{\mathrm{pen}}(\mathbf{b})$$
 
-Guardrail penalties enforce zero unmet demand (`pen_blackout`), `10%` N-1 spinning reserve (`pen_reserve`), zero overgeneration spill (`pen_spill`), reduced wasted spinning capacity (`pen_waste`), and in `gso` mode an `18,000 MWh/day` daily hydro energy cap (`pen_hydro_exc`). In `gso` mode, offline optimization minimizes the mean daily cost over the 2-day real boundary envelope (`2026-11-08` Low Sun and `2026-11-12` Peak Thu), and the resulting fixed threshold vector $\mathbf{q}^*$ is evaluated deterministically out-of-sample across all 31 real days (`744 h`).
+Guardrail penalties enforce zero unmet demand (`Unmet`), `10%` N-1 spinning reserve (`ResDef`), zero overgeneration spill (`Spill`), reduced wasted spinning capacity (`Waste`), and in `gso` mode an `18,000 MWh/day` daily hydro energy cap (`E_hydro`). In `gso` mode, offline optimization minimizes the mean daily cost over the 2-day real boundary envelope (`2026-11-08` Low Sun and `2026-11-12` Peak Thu), and the resulting fixed threshold vector $\mathbf{q}^*$ is evaluated deterministically out-of-sample across all 31 real days (`744 h`).
+
+### 3.5 Complete Nomenclature, Code Locations & Coefficient Provenance
+
+| Symbol | Physical Meaning | Unit | Code Location & Variable | Primary Source / Derivation |
+|---|---|---|---|---|
+| $b_{i,3..0}$ | 4-bit binary gene for station $i$ (MSB to LSB) | `{0, 1}` | `algorithms.py` (`chromosome[i]` bits `3..0`) | Shared 4-bit parametric encoding |
+| $q_i$ | 4-bit integer threshold index ($8b_{i,3}+4b_{i,2}+2b_{i,1}+b_{i,0}$) | `0..15` | `algorithms.py` / `uc_model.py` (`q_values[i]`) | Direct unsigned 4-bit integer gene |
+| $D_{\mathrm{cut},i}$ | Cut-in demand threshold ($D_{\mathrm{base}} + \Delta D \cdot q_i$) | MW | `uc_model.py` (`cut_in_thresholds_mw[i]`) | Mode A: `100*q_i`; Mode B: `12,600 + 600*q_i` |
+| $D(t),\,D_{\mathrm{net}}(t)$ | Hourly gross demand (Mode A) or gross minus solar PV (Mode B) | MW | `model_kazarlis.py` / `model_gso.py` (`net_demand_mw`) | Kazarlis (1996) / GSO `SystemDemand` & `CurrentGen` CSVs |
+| $u(\cdot),\,u_i(t)$ | Heaviside unit step (`1` if $D_{\mathrm{net}}(t) \ge D_{\mathrm{cut},i}$, else `0`) | `{0, 1}` | `uc_model.py` (`commitment_matrix[hour][i]`) | Level-1 rule (`compute_daily_schedule`) |
+| $P_{\min,i},\,P_{\max,i}$ | Minimum stable generation & rated capacity of unit $i$ | MW | `model_kazarlis.py` / `model_gso.py` (`min_power_mw`, `max_power_mw`) | Vaisakh & Srinivas (2011) Table 2; GSO TAAC 2024 CSV + ST ESI $P_{\min}$ fractions |
+| $\alpha(t)$ | Fleet-wide online headroom throttle at hour $t$ | `[0, 1]` | `uc_model.py` (`hourly_alpha[hour]`) | Closed-form power-balance throttle (`compute_daily_schedule`) |
+| $G_i(t)$ | Dispatched power output of generator $i$ at hour $t$ | MW | `uc_model.py` (`dispatch_matrix[hour][i]`) | $u_i(t)[P_{\min,i} + \alpha(t)(P_{\max,i} - P_{\min,i})]$ |
+| $S(\mathbf{b}, t)$ | Total fleet power supplied at hour $t$ ($\sum_i G_i(t)$) | MW | `uc_model.py` (`hourly_supply_mw[hour]`) | Level-1 fleet output sum |
+| $a_i$ | Fixed no-load fuel cost while generator $i$ is synchronized | RM/h | `model_kazarlis.py` / `model_gso.py` (`fuel_no_load_rm_per_hour`) | Vaisakh (2011) Eq. (1) & Table 2; Sarjiya (2015) Eq. (2); Mode B: ST/TNB class rate $\times P_{\max}$ |
+| $b_i^{\mathrm{fuel}}$ | Linear fuel cost rate (heat rate $\times$ fuel price) | RM/MWh | `model_kazarlis.py` / `model_gso.py` (`fuel_linear_rm_per_mwh`) | Vaisakh (2011) Table 2; Mode B: ST heat rate $\times$ Single Buyer RP4 coal/gas price |
+| $c_i$ | Quadratic thermal fuel-curve curvature coefficient | RM/(MW²·h) | `model_kazarlis.py` / `model_gso.py` (`fuel_quadratic_rm_per_mw2_hour`) | Mode A: verbatim from Vaisakh (2011) Table 2 & Sarjiya (2015) Table II; Mode B: thermal convexity proxy `0.004 * b_fuel / P_max` (`0` for Hydro) |
+| $\mathrm{VOM}_i$ | Variable operations & maintenance cost | RM/MWh | `model_kazarlis.py` / `model_gso.py` (`variable_maintenance_rm_per_mwh`) | ST Malaysian ESI & TNB thermal/hydro O&M proxies (`st.gov.my`) |
+| $\mathrm{Lab}_i$ | Active shift crew labour cost per online hour | RM/h | `model_kazarlis.py` / `model_gso.py` (`labour_cost_rm_per_hour`) | ST Malaysian ESI & TNB shift-crew proxies (`st.gov.my`) |
+| $\mathrm{SU}_i$ | Startup cost incurred on OFF $\to$ ON transitions | RM/start | `model_kazarlis.py` / `model_gso.py` (`startup_cost_rm`) | Mode A: Vaisakh (2011) Table 2 hot-start cost; Mode B: class rate $\times P_{\max}$ |
+| $u_i(t)(1-u_i(t-1))$ | Binary startup transition trigger (`1` only when OFF $\to$ ON) | `{0, 1}` | `uc_model.py` (`previous_hour_commitment[i] == 0`) | Vaisakh & Srinivas (2011) Eq. (1) |
+| $\mathrm{Unmet}$ | Total 24h energy shortfall when $S(t) < D_{\mathrm{net}}(t)$ | MWh/d | `uc_model.py` (`unmet_demand_mwh`) | Blackout penalty (`5,000` Mode A; `50,000` RM/MWh Mode B) |
+| $\mathrm{ResDef}$ | Total 24h capacity deficit below $1.10 \times D_{\mathrm{net}}(t)$ | MWh/d | `uc_model.py` (`reserve_deficit_mwh`) | 10% N-1 spinning reserve (Vaisakh Eq. (3); `1,500` / `10,000` RM/MWh) |
+| $\mathrm{Waste}$ | Total 24h excess online capacity above $1.10 \times D_{\mathrm{net}}(t)$ | MWh/d | `uc_model.py` (`wasted_capacity_mwh`) | Over-commitment penalty (`25` / `50` RM/MWh) |
+| $\mathrm{Spill}$ | Total 24h overgeneration when $\sum u_i P_{\min,i} > D_{\mathrm{net}}(t)$ | MWh/d | `uc_model.py` (`overgeneration_spill_mwh`) | Minimum-load spill penalty (`2,000` / `20,000` RM/MWh) |
+| $E_{\mathrm{hydro}}$ | Daily total hydro energy dispatched (Mode B cap `18,000 MWh/d`) | MWh/d | `uc_model.py` (`hydro_energy_mwh`) | Peninsular Malaysia reservoir energy cap (`2,000` RM/MWh excess) |
 
 ---
 
@@ -107,7 +142,7 @@ Guardrail penalties enforce zero unmet demand (`pen_blackout`), `10%` N-1 spinni
 
 ### Regulatory Tariffs & Plant-Class Parameters (Malaysia-Only)
 - **RP4 (2025–2027) Regulated Fuel Tariffs**: Coal ACP `USD 97.00/MT @ RM 4.307/USD` (`5,500 kcal/kg GAR` = `RM 19.14/mmBTU`), Natural Gas Tier 1 `RM 35.00/mmBTU`, Tier 2 `RM 46.00/mmBTU`, RP4 Base Generation Charge `32.42 sen/kWh`. Sources: Single Buyer Malaysia (https://www.singlebuyer.com.my/) and Suruhanjaya Tenaga (https://www.st.gov.my/).
-- **Malaysian Thermal Efficiencies, Heat Rates & O&M Proxies** (`MALAYSIA_CLASS_PARAMS` in `uc_model.py`): Suruhanjaya Tenaga *Performance & Statistical Information on the Malaysian ESI* (https://www.st.gov.my/en/resources/statistics-and-reports, https://myenergystats.st.gov.my) and Tenaga Nasional Berhad (https://www.tnb.com.my/).
+- **Malaysian Thermal Efficiencies, Heat Rates & O&M Proxies** (`MALAYSIA_PLANT_CLASS_PARAMETERS` in `model_gso.py`): Suruhanjaya Tenaga *Performance & Statistical Information on the Malaysian ESI* (https://www.st.gov.my/en/resources/statistics-and-reports, https://myenergystats.st.gov.my) and Tenaga Nasional Berhad (https://www.tnb.com.my/).
 
 ### Academic & Algorithmic References
 1. Kazarlis, S. A., Bakirtzis, A. G., & Petridis, V. (1996). *A genetic algorithm solution to the unit commitment problem*. IEEE Trans. Power Systems, 11(1), 83–92.
@@ -143,5 +178,5 @@ Guardrail penalties enforce zero unmet demand (`pen_blackout`), `10%` N-1 spinni
 
 - **CSV Outputs (`{kazarlis_, gso_}`)**: `scenarios.csv`, `per_seed.csv`, `convergence.csv`, `param_ga.csv`, `param_aco.csv`, `best_summary.csv`, `best_schedule_24h.csv`, and `gso_best_31days.csv`.
 - **Standalone Figures**:
-  - `kazarlis_fig1..fig5`, `fig5b_alpha_dispatch`, `fig6..fig9` (10 PNGs)
-  - `gso_fig1..fig5`, `fig5b_alpha_dispatch`, `fig6..fig11` (12 PNGs)
+  - `kazarlis_fig1..fig5`, `fig5b_alpha_dispatch`, `fig6..fig8`, `fig9_equations_and_definitions`, `fig9b_chromosomes` (11 PNGs)
+  - `gso_fig1..fig5`, `fig5b_alpha_dispatch`, `fig6..fig8`, `fig9_equations_and_definitions`, `fig9b_chromosomes`, `fig10..fig11` (13 PNGs)
