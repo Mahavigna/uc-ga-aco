@@ -22,14 +22,14 @@ import time
 from algorithms import ACO_RHO, EPOCHS, GA_PMUT, POP_SIZE
 from plots import plot_all
 from sweep import print_grid_audit, run_multi_seed, run_param_sweeps, run_scenario_sweep
-from uc_model import BASE_DIR, actual_gso_operating_rm, load_grid
+from uc_model import BASE_DIRECTORY, actual_gso_operating_cost_rm, load_grid
 
 
 def run_mode(mode: str, n_seeds: int, plot_only: bool):
     t0 = time.perf_counter()
     grid = load_grid(mode)
     seeds = list(range(n_seeds))
-    gso_pk = actual_gso_operating_rm(grid, grid.peak_day) if grid.has_real_gso else None
+    gso_pk = actual_gso_operating_cost_rm(grid, grid.peak_day) if grid.has_real_gso_data else None
 
     if not plot_only:
         print_grid_audit(grid)
@@ -38,7 +38,7 @@ def run_mode(mode: str, n_seeds: int, plot_only: bool):
         run_param_sweeps(grid, seeds, default_cache=cache)
 
     print(f"\n=== GENERATING STANDALONE FIGURES ({mode.upper()}) ===")
-    plot_all(grid, BASE_DIR, POP_SIZE, EPOCHS, GA_PMUT[mode], ACO_RHO[mode], gso_pk=gso_pk)
+    plot_all(grid, BASE_DIRECTORY, POP_SIZE, EPOCHS, GA_PMUT[mode], ACO_RHO[mode], gso_pk=gso_pk)
     print(f"\n[{mode.upper()}] Complete in {time.perf_counter() - t0:.2f} s.\n")
 
 

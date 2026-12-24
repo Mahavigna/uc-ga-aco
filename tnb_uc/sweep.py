@@ -32,21 +32,21 @@ from algorithms import (
     run_random,
 )
 from uc_model import (
-    BASE_DIR,
-    COAL_RM_MMBTU,
-    GAS_T1_RM_MMBTU,
-    GAS_T2_RM_MMBTU,
-    HOURS,
-    RESERVE_FRAC,
-    RP4_BASE_GEN_RM_MWH,
+    BASE_DIRECTORY,
+    COAL_PRICE_RM_PER_MMBTU,
+    GAS_TIER1_PRICE_RM_PER_MMBTU,
+    GAS_TIER2_PRICE_RM_PER_MMBTU,
+    HOURS_PER_DAY,
+    RP4_BASE_GENERATION_RM_PER_MWH,
+    SPINNING_RESERVE_FRACTION,
     GridModel,
-    actual_gso_operating_rm,
-    dcut_from_b,
-    dcut_from_q,
+    actual_gso_operating_cost_rm,
+    cut_in_thresholds_from_fractions,
+    cut_in_thresholds_from_integers,
     evaluate_all_days_rm,
-    evaluate_b_rm,
-    evaluate_q_rm,
-    q_to_bin_str,
+    evaluate_fraction_thresholds_rm,
+    evaluate_integer_chromosome_rm,
+    format_binary_chromosome,
     simulate_day,
 )
 
@@ -101,10 +101,10 @@ def get_manual_baseline(grid: GridModel):
     }
     seen = collections.defaultdict(int)
     q_list = []
-    for u in grid.units:
-        ramp = class_ramps[u.gen_class]
-        q_list.append(ramp[min(seen[u.gen_class], len(ramp) - 1)])
-        seen[u.gen_class] += 1
+    for generator in grid.generators:
+        ramp = class_ramps[generator.generator_class]
+        q_list.append(ramp[min(seen[generator.generator_class], len(ramp) - 1)])
+        seen[generator.generator_class] += 1
     q_vec = tuple(q_list)
     b_vec = tuple(q / 15.0 for q in q_vec)
     return "Manual Merit", q_vec, b_vec
@@ -112,49 +112,49 @@ def get_manual_baseline(grid: GridModel):
 
 def print_grid_audit(grid: GridModel):
     """Print fleet specs, measured power-system factors, and exact 2-level equations."""
-    st = grid.stats
+    st = grid.grid_statistics
     print("=" * 106)
     print(f"MODE = '{grid.mode.upper()}' | {grid.title}")
     print("=" * 106)
     if grid.mode == "kazarlis":
         print("  Sources: Kazarlis et al. (1996) [Vaisakh 2011 Table 2; Sarjiya 2015 Tables II-III] + Malaysian ST/TNB O&M proxies")
-        print(f"  District X Sub-Sectors : {st['sector_max']} (Sum = {sum(st['sector_max'].values()):.0f} MW)")
-        print(f"  Peak Load: {st['peak_mw']:.1f} MW | Avg: {st['avg_mw']:.2f} MW | Installed Cap: {grid.total_dispatchable_mw:.1f} MW ({grid.n_gen} units)")
-        print(f"  Diversity (DF): {st['df']:.3f} | Load Factor (LF): {100*st['lf']:.2f}% | Utilization (UF): {100*st['uf']:.2f}%")
+        print(f"  District X Sub-Sectors : {st['sector_peak_demand_mw']} (Sum = {sum(st['sector_peak_demand_mw'].values()):.0f} MW)")
+        print(f"  Peak Load: {st['peak_demand_mw']:.1f} MW | Avg: {st['average_demand_mw']:.2f} MW | Installed Cap: {grid.total_dispatchable_mw:.1f} MW ({grid.num_generators} units)")
+        print(f"  Diversity (DF): {st['diversity_factor']:.3f} | Load Factor (LF): {100*st['load_factor']:.2f}% | Utilization (UF): {100*st['utilization_factor']:.2f}%")
     else:
         print("  Real CSV Inputs (Malaysia Only):")
         print("    1. gso_power_stations_taac2024.csv               (https://www.gso.org.my/SystemData/PowerStation.aspx)")
         print("    2. SystemDemand(01-Nov-2026_to_01-Dec-2026).csv  (https://www.gso.org.my/SystemData/SystemDemand.aspx)")
         print("    3. gso_currentgen_1month.csv                     (https://www.gso.org.my/SystemData/CurrentGen.aspx)")
-        print(f"  RP4 Tariffs (Single Buyer/ST): Coal ACP=RM {COAL_RM_MMBTU:.2f}/mmBTU | Gas T1=RM {GAS_T1_RM_MMBTU:.2f} | Gas T2=RM {GAS_T2_RM_MMBTU:.2f} | Base={RP4_BASE_GEN_RM_MWH:.2f} RM/MWh")
-        print(f"  Fleet      : {grid.n_gen} dispatchable = {grid.total_dispatchable_mw:,.2f} MW (+ {grid.taac_solar_count} Solar = {grid.taac_solar_mw:,.2f} MW)")
-        print(f"  31-Day Load: Peak {st['peak_mw']:,.1f} MW ({grid.peak_day}) | Min {st['min_mw']:,.1f} MW | Avg {st['avg_mw']:,.1f} MW")
-        print(f"  Factors    : DF = {st['df']:.3f} | Monthly LF = {100*st['lf']:.2f}% (Peak-Day {100*st['lf_peak_day']:.2f}%) | UF = {100*st['uf']:.2f}% | ResMargin = {100*st['reserve_margin']:.2f}%")
+        print(f"  RP4 Tariffs (Single Buyer/ST): Coal ACP=RM {COAL_PRICE_RM_PER_MMBTU:.2f}/mmBTU | Gas T1=RM {GAS_TIER1_PRICE_RM_PER_MMBTU:.2f} | Gas T2=RM {GAS_TIER2_PRICE_RM_PER_MMBTU:.2f} | Base={RP4_BASE_GENERATION_RM_PER_MWH:.2f} RM/MWh")
+        print(f"  Fleet      : {grid.num_generators} dispatchable = {grid.total_dispatchable_mw:,.2f} MW (+ {grid.solar_station_count} Solar = {grid.solar_capacity_mw:,.2f} MW)")
+        print(f"  31-Day Load: Peak {st['peak_demand_mw']:,.1f} MW ({grid.peak_day}) | Min {st['min_demand_mw']:,.1f} MW | Avg {st['average_demand_mw']:,.1f} MW")
+        print(f"  Factors    : DF = {st['diversity_factor']:.3f} | Monthly LF = {100*st['load_factor']:.2f}% (Peak-Day {100*st['peak_day_load_factor']:.2f}%) | UF = {100*st['utilization_factor']:.2f}% | ResMargin = {100*st['reserve_margin']:.2f}%")
 
-    print(f"\n=== {grid.n_gen}-UNIT FLEET & RM COST RATES ===")
+    print(f"\n=== {grid.num_generators}-UNIT FLEET & RM COST RATES ===")
     print(f"{'ID':>3s} {'Station':30s} {'Class':9s} {'Pmin':>6s} {'Pmax':>7s} {'a(RM/h)':>8s} {'b(RM/MWh)':>9s} {'VOM':>5s} {'Lab/h':>7s} {'SU(RM)':>9s}")
     print("-" * 106)
-    for i, u in enumerate(grid.units):
+    for i, generator in enumerate(grid.generators):
         print(
-            f"G{i+1:02d} {u.short_name[:30]:30s} {u.gen_class:9s} "
-            f"{u.p_min:6.1f} {u.p_max:7.1f} {u.a_fuel:8.0f} {u.b_fuel:9.2f} "
-            f"{u.vom:5.1f} {u.labour:7.0f} {u.su_rm:9.0f}"
+            f"G{i+1:02d} {generator.station_name[:30]:30s} {generator.generator_class:9s} "
+            f"{generator.min_power_mw:6.1f} {generator.max_power_mw:7.1f} {generator.fuel_no_load_rm_per_hour:8.0f} {generator.fuel_linear_rm_per_mwh:9.2f} "
+            f"{generator.variable_maintenance_rm_per_mwh:5.1f} {generator.labour_cost_rm_per_hour:7.0f} {generator.startup_cost_rm:9.0f}"
         )
 
     print("\n=== EXPLICIT 2-LEVEL HEAVISIDE UNIT-STEP EQUATIONS ===")
-    print(f"  Encoding ({grid.n_bits}-bit, 2^{grid.n_bits}={2**grid.n_bits:.2e}): direct 4-bit int q_i in 0b0000..0b1111 (0..15), b_i = q_i/15")
-    print(f"    D_cut,i = {grid.d_cut_base_mw:,.0f} + {grid.d_cut_span_mw:,.0f}*b_i = {grid.d_cut_base_mw:,.0f} + {grid.d_cut_step_mw:.0f}*q_i [MW]")
+    print(f"  Encoding ({grid.total_chromosome_bits}-bit, 2^{grid.total_chromosome_bits}={2**grid.total_chromosome_bits:.2e}): direct 4-bit int q_i in 0b0000..0b1111 (0..15), b_i = q_i/15")
+    print(f"    D_cut,i = {grid.cut_in_base_mw:,.0f} + {grid.cut_in_span_mw:,.0f}*b_i = {grid.cut_in_base_mw:,.0f} + {grid.cut_in_step_mw:.0f}*q_i [MW]")
     print("  Level 1: u_i(t) = u(D_net(t) - D_cut,i),  G_i(t) = u_i(t)*[P_min,i + alpha(t)*(P_max,i - P_min,i)],  S(b,t) = sum G_i(t)")
-    h_str = f" + {grid.pen_hydro_exc:,.0f}*max(0, E_hydro-{grid.hydro_daily_cap_mwh:,.0f})" if grid.hydro_daily_cap_mwh else ""
-    print(f"  Level 2: C_RM(b) = sum[Fuel + SU + VOM*G + Lab*u] + {grid.pen_blackout:,.0f}*Unmet + {grid.pen_reserve:,.0f}*ResDef + {grid.pen_waste:,.0f}*Waste + {grid.pen_spill:,.0f}*Spill{h_str}")
+    h_str = f" + {grid.penalty_hydro_excess_rm_per_mwh:,.0f}*max(0, E_hydro-{grid.hydro_daily_cap_mwh:,.0f})" if grid.hydro_daily_cap_mwh else ""
+    print(f"  Level 2: C_RM(b) = sum[Fuel + SU + VOM*G + Lab*u] + {grid.penalty_blackout_rm_per_mwh:,.0f}*Unmet + {grid.penalty_reserve_deficit_rm_per_mwh:,.0f}*ResDef + {grid.penalty_wasted_capacity_rm_per_mwh:,.0f}*Waste + {grid.penalty_overgeneration_rm_per_mwh:,.0f}*Spill{h_str}")
 
 
 def run_scenario_sweep(grid: GridModel):
-    """Manual threshold sweeps (no optimizer) -> {prefix}scenarios.csv."""
-    n = grid.n_gen
-    div = 1e6 if grid.has_real_gso else 1.0
-    unit = "M RM" if grid.has_real_gso else "RM"
-    fmt = ".2f" if grid.has_real_gso else ",.2f"
+    """Manual threshold sweeps (no optimizer) -> {file_prefix}scenarios.csv."""
+    n = grid.num_generators
+    div = 1e6 if grid.has_real_gso_data else 1.0
+    unit = "M RM" if grid.has_real_gso_data else "RM"
+    fmt = ".2f" if grid.has_real_gso_data else ",.2f"
     man_lbl, _, man_b = get_manual_baseline(grid)
 
     if grid.mode == "kazarlis":
@@ -172,8 +172,8 @@ def run_scenario_sweep(grid: GridModel):
             ("All-ON (q=0, 12.6 GW)",          (0.0,) * n),
             ("All Mid Cut-In (q=7, 16.8 GW)",  (7.0 / 15.0,) * n),
             ("All High Cut-In (q=12, 19.8 GW)",(12.0 / 15.0,) * n),
-            ("Coal-Only (Blackout)",           tuple(0.0 if u.fuel == "Coal" else 1.0 for u in grid.units)),
-            ("Coal+Hydro Only (Blackout)",     tuple(0.0 if u.fuel in ("Coal", "Water") else 1.0 for u in grid.units)),
+            ("Coal-Only (Blackout)",           tuple(0.0 if generator.fuel_type == "Coal" else 1.0 for generator in grid.generators)),
+            ("Coal+Hydro Only (Blackout)",     tuple(0.0 if generator.fuel_type in ("Coal", "Water") else 1.0 for generator in grid.generators)),
             (f"{man_lbl} (dynamic)",           man_b),
         ]
 
@@ -183,28 +183,28 @@ def run_scenario_sweep(grid: GridModel):
 
     rows = []
     for name, b_vec in scenarios:
-        dcut = dcut_from_b(b_vec, grid)
-        tr = evaluate_b_rm(b_vec, grid)
-        pk = simulate_day(dcut, grid, day=grid.peak_day, full=True)
-        v_all = evaluate_all_days_rm(dcut, grid)
+        cut_in_mw = cut_in_thresholds_from_fractions(b_vec, grid)
+        tr = evaluate_fraction_thresholds_rm(b_vec, grid)
+        pk = simulate_day(cut_in_mw, grid, day=grid.peak_day, return_full_breakdown=True)
+        v_all = evaluate_all_days_rm(cut_in_mw, grid)
         print(
-            f"{name:32s} | {format(tr/div, fmt):>11s} | {pk['fuel_rm']/div:9.2f} {pk['maint_rm']/div:9.2f} "
-            f"{pk['labour_rm']/div:8.2f} {pk['startup_rm']/div:8.2f} | {pk['total_uptime_h']:5d} "
-            f"{pk['waste_cap_mwh']:8.0f} {pk['unmet_mwh']:7.0f} {pk['res_def_mwh']:7.0f} | {format(pk['total_rm']/div, fmt):>12s}"
+            f"{name:32s} | {format(tr/div, fmt):>11s} | {pk['fuel_rm']/div:9.2f} {pk['maintenance_rm']/div:9.2f} "
+            f"{pk['labour_rm']/div:8.2f} {pk['startup_rm']/div:8.2f} | {pk['total_uptime_hours']:5d} "
+            f"{pk['wasted_capacity_mwh']:8.0f} {pk['unmet_demand_mwh']:7.0f} {pk['reserve_deficit_mwh']:7.0f} | {format(pk['total_rm']/div, fmt):>12s}"
         )
         rows.append({
             "scenario": name, "train_rm_day": round(tr, 2),
             "peak_operating_rm": round(pk["operating_rm"], 2), "peak_total_rm": round(pk["total_rm"], 2),
-            "peak_fuel_rm": round(pk["fuel_rm"], 2), "peak_maint_rm": round(pk["maint_rm"], 2),
+            "peak_fuel_rm": round(pk["fuel_rm"], 2), "peak_maint_rm": round(pk["maintenance_rm"], 2),
             "peak_labour_rm": round(pk["labour_rm"], 2), "peak_startup_rm": round(pk["startup_rm"], 2),
-            "peak_penalty_rm": round(pk["penalty_rm"], 2), "peak_unmet_mwh": round(pk["unmet_mwh"], 2),
-            "peak_res_def_mwh": round(pk["res_def_mwh"], 2), "peak_waste_cap_mwh": round(pk["waste_cap_mwh"], 2),
-            "peak_hydro_mwh": round(pk["hydro_mwh"], 2),
+            "peak_penalty_rm": round(pk["penalty_rm"], 2), "peak_unmet_mwh": round(pk["unmet_demand_mwh"], 2),
+            "peak_res_def_mwh": round(pk["reserve_deficit_mwh"], 2), "peak_waste_cap_mwh": round(pk["wasted_capacity_mwh"], 2),
+            "peak_hydro_mwh": round(pk["hydro_energy_mwh"], 2),
             "month31_mean_total_rm": round(v_all["mean_total_rm"], 2),
             "month31_zero_blackout_days": v_all["zero_blackout_days"],
         })
 
-    out_csv = os.path.join(BASE_DIR, f"{grid.prefix}scenarios.csv")
+    out_csv = os.path.join(BASE_DIRECTORY, f"{grid.file_prefix}scenarios.csv")
     with open(out_csv, "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0].keys())); w.writeheader(); w.writerows(rows)
     print(f"Saved -> {out_csv}")
@@ -213,16 +213,16 @@ def run_scenario_sweep(grid: GridModel):
 
 def run_multi_seed(grid: GridModel, seeds):
     """Run Random, GA, and ACO across `seeds` and write per-seed, convergence, and Best-of-N CSVs."""
-    n = grid.n_gen
-    div = 1e6 if grid.has_real_gso else 1.0
-    unit = "M RM" if grid.has_real_gso else "RM"
-    fmt = "10.3f" if grid.has_real_gso else "11,.1f"
+    n = grid.num_generators
+    div = 1e6 if grid.has_real_gso_data else 1.0
+    unit = "M RM" if grid.has_real_gso_data else "RM"
+    fmt = "10.3f" if grid.has_real_gso_data else "11,.1f"
 
     man_lbl, man_q, man_b = get_manual_baseline(grid)
     all_on_q = [0] * n
     manual_q = list(man_q)
-    allon_tr  = evaluate_q_rm(all_on_q, grid)
-    manual_tr = evaluate_b_rm(man_b, grid)
+    allon_tr  = evaluate_integer_chromosome_rm(all_on_q, grid)
+    manual_tr = evaluate_fraction_thresholds_rm(man_b, grid)
 
     workers = min(MAX_WORKERS, 3 * len(seeds))
     print(
@@ -289,48 +289,48 @@ def run_multi_seed(grid: GridModel, seeds):
     print(f"  Head-to-Head: GA wins = {ga_wins}/{len(seeds)} | ACO wins = {aco_wins}/{len(seeds)}")
 
     best_methods = [
-        ("All-ON",  all_on_q,  dcut_from_q(all_on_q, grid),  -1),
-        (man_lbl,   manual_q,  dcut_from_b(man_b, grid),     -1),
-        ("Random",  best_r[1], dcut_from_q(best_r[1], grid), best_r[2]),
-        ("GA",      best_g[1], dcut_from_q(best_g[1], grid), best_g[2]),
-        ("ACO",     best_a[1], dcut_from_q(best_a[1], grid), best_a[2]),
+        ("All-ON",  all_on_q,  cut_in_thresholds_from_integers(all_on_q, grid),  -1),
+        (man_lbl,   manual_q,  cut_in_thresholds_from_fractions(man_b, grid),    -1),
+        ("Random",  best_r[1], cut_in_thresholds_from_integers(best_r[1], grid), best_r[2]),
+        ("GA",      best_g[1], cut_in_thresholds_from_integers(best_g[1], grid), best_g[2]),
+        ("ACO",     best_a[1], cut_in_thresholds_from_integers(best_a[1], grid), best_a[2]),
     ]
     pk_map, v_all_map, best_rows = {}, {}, []
     for name, qv, dv, wseed in best_methods:
-        tr = sum(simulate_day(dv, grid, day=d) for d in grid.train_days) / float(len(grid.train_days))
-        pk = simulate_day(dv, grid, day=grid.peak_day, full=True)
+        tr = sum(simulate_day(dv, grid, day=d) for d in grid.training_days) / float(len(grid.training_days))
+        pk = simulate_day(dv, grid, day=grid.peak_day, return_full_breakdown=True)
         v_all = evaluate_all_days_rm(dv, grid)
         pk_map[name], v_all_map[name] = pk, v_all
         row = {
             "method": name, "best_seed": wseed, "train_rm_day": round(tr, 2),
             "peak_operating_rm": round(pk["operating_rm"], 2), "peak_total_rm": round(pk["total_rm"], 2),
-            "peak_fuel_rm": round(pk["fuel_rm"], 2), "peak_maint_rm": round(pk["maint_rm"], 2),
+            "peak_fuel_rm": round(pk["fuel_rm"], 2), "peak_maint_rm": round(pk["maintenance_rm"], 2),
             "peak_labour_rm": round(pk["labour_rm"], 2), "peak_startup_rm": round(pk["startup_rm"], 2),
-            "peak_penalty_rm": round(pk["penalty_rm"], 2), "peak_waste_mwh": round(pk["waste_cap_mwh"], 2),
-            "peak_unmet_mwh": round(pk["unmet_mwh"], 2), "peak_res_def_mwh": round(pk["res_def_mwh"], 2),
-            "peak_coal_mwh": round(pk["coal_mwh"], 2), "peak_gas_mwh": round(pk["gas_mwh"], 2),
-            "peak_hydro_mwh": round(pk["hydro_mwh"], 2), "peak_solar_mwh": round(pk["solar_mwh"], 2),
-            "peak_uptime_h": pk["total_uptime_h"],
+            "peak_penalty_rm": round(pk["penalty_rm"], 2), "peak_waste_mwh": round(pk["wasted_capacity_mwh"], 2),
+            "peak_unmet_mwh": round(pk["unmet_demand_mwh"], 2), "peak_res_def_mwh": round(pk["reserve_deficit_mwh"], 2),
+            "peak_coal_mwh": round(pk["coal_energy_mwh"], 2), "peak_gas_mwh": round(pk["gas_energy_mwh"], 2),
+            "peak_hydro_mwh": round(pk["hydro_energy_mwh"], 2), "peak_solar_mwh": round(pk["solar_energy_mwh"], 2),
+            "peak_uptime_h": pk["total_uptime_hours"],
             "month31_mean_total_rm": round(v_all["mean_total_rm"], 2),
             "month31_mean_op_rm": round(v_all["mean_operating_rm"], 2),
             "month31_zero_blackout_days": v_all["zero_blackout_days"],
             "month31_strict_feas_days": v_all["strict_feasible_days"],
-            "bits_str": q_to_bin_str(qv),
+            "bits_str": format_binary_chromosome(qv),
         }
         for i in range(n):
             row[f"bin{i+1}"]  = f"{qv[i]:04b}"
             row[f"q{i+1}"]    = qv[i]
-            row[f"b{i+1}"]    = round((dv[i] - grid.d_cut_base_mw) / grid.d_cut_span_mw, 4)
+            row[f"b{i+1}"]    = round((dv[i] - grid.cut_in_base_mw) / grid.cut_in_span_mw, 4)
             row[f"dcut{i+1}"] = round(dv[i], 1)
-            row[f"up{i+1}"]   = pk["uptime_hrs"][i]
+            row[f"up{i+1}"]   = pk["generator_uptime_hours"][i]
         best_rows.append(row)
 
-    pref = grid.prefix
-    p_seed = os.path.join(BASE_DIR, f"{pref}per_seed.csv")
-    p_conv = os.path.join(BASE_DIR, f"{pref}convergence.csv")
-    p_best = os.path.join(BASE_DIR, f"{pref}best_summary.csv")
-    p_24h  = os.path.join(BASE_DIR, f"{pref}best_schedule_24h.csv")
-    p_31d  = os.path.join(BASE_DIR, f"{pref}best_31days.csv")
+    pref = grid.file_prefix
+    p_seed = os.path.join(BASE_DIRECTORY, f"{pref}per_seed.csv")
+    p_conv = os.path.join(BASE_DIRECTORY, f"{pref}convergence.csv")
+    p_best = os.path.join(BASE_DIRECTORY, f"{pref}best_summary.csv")
+    p_24h  = os.path.join(BASE_DIRECTORY, f"{pref}best_schedule_24h.csv")
+    p_31d  = os.path.join(BASE_DIRECTORY, f"{pref}best_31days.csv")
 
     with open(p_seed, "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(per_seed_rows[0].keys())); w.writeheader(); w.writerows(per_seed_rows)
@@ -351,7 +351,7 @@ def run_multi_seed(grid: GridModel, seeds):
     with open(p_best, "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(best_rows[0].keys())); w.writeheader(); w.writerows(best_rows)
 
-    p_pk = grid.profiles[grid.peak_day]
+    p_pk = grid.day_profiles[grid.peak_day]
     h_fields = [
         "hour", "demand_mw", "solar_mw", "net_demand_mw", "req_cap_110_mw",
         "gso_coal_mw", "gso_gas_mw", "gso_hydro_mw",
@@ -361,30 +361,30 @@ def run_multi_seed(grid: GridModel, seeds):
     ] + [f"ga_g{i+1}" for i in range(n)] + [f"aco_g{i+1}" for i in range(n)]
     with open(p_24h, "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=h_fields); w.writeheader()
-        for t in range(HOURS):
+        for t in range(HOURS_PER_DAY):
             row = {
-                "hour": t, "demand_mw": round(p_pk.demand[t], 2),
-                "solar_mw": round(p_pk.solar[t], 2), "net_demand_mw": round(p_pk.net[t], 2),
-                "req_cap_110_mw": round((1.0 + RESERVE_FRAC) * p_pk.net[t], 2),
-                "gso_coal_mw": round(p_pk.coal_act[t], 2), "gso_gas_mw": round(p_pk.gas_act[t], 2),
-                "gso_hydro_mw": round(p_pk.hydro_act[t], 2),
-                "allon_cap_mw": round(pk_map["All-ON"]["cap_on"][t], 2),
-                "manual_cap_mw": round(pk_map[man_lbl]["cap_on"][t], 2),
-                "ga_cap_mw": round(pk_map["GA"]["cap_on"][t], 2), "ga_supply_mw": round(pk_map["GA"]["s_tot"][t], 2),
-                "ga_coal_mw": round(pk_map["GA"]["coal_hr"][t], 2), "ga_gas_mw": round(pk_map["GA"]["gas_hr"][t], 2),
-                "ga_hydro_mw": round(pk_map["GA"]["hydro_hr"][t], 2),
-                "aco_cap_mw": round(pk_map["ACO"]["cap_on"][t], 2), "aco_supply_mw": round(pk_map["ACO"]["s_tot"][t], 2),
-                "aco_coal_mw": round(pk_map["ACO"]["coal_hr"][t], 2), "aco_gas_mw": round(pk_map["ACO"]["gas_hr"][t], 2),
-                "aco_hydro_mw": round(pk_map["ACO"]["hydro_hr"][t], 2),
+                "hour": t, "demand_mw": round(p_pk.gross_demand_mw[t], 2),
+                "solar_mw": round(p_pk.solar_generation_mw[t], 2), "net_demand_mw": round(p_pk.net_demand_mw[t], 2),
+                "req_cap_110_mw": round((1.0 + SPINNING_RESERVE_FRACTION) * p_pk.net_demand_mw[t], 2),
+                "gso_coal_mw": round(p_pk.actual_coal_mw[t], 2), "gso_gas_mw": round(p_pk.actual_gas_mw[t], 2),
+                "gso_hydro_mw": round(p_pk.actual_hydro_mw[t], 2),
+                "allon_cap_mw": round(pk_map["All-ON"]["hourly_online_capacity_mw"][t], 2),
+                "manual_cap_mw": round(pk_map[man_lbl]["hourly_online_capacity_mw"][t], 2),
+                "ga_cap_mw": round(pk_map["GA"]["hourly_online_capacity_mw"][t], 2), "ga_supply_mw": round(pk_map["GA"]["hourly_supply_mw"][t], 2),
+                "ga_coal_mw": round(pk_map["GA"]["hourly_coal_mw"][t], 2), "ga_gas_mw": round(pk_map["GA"]["hourly_gas_mw"][t], 2),
+                "ga_hydro_mw": round(pk_map["GA"]["hourly_hydro_mw"][t], 2),
+                "aco_cap_mw": round(pk_map["ACO"]["hourly_online_capacity_mw"][t], 2), "aco_supply_mw": round(pk_map["ACO"]["hourly_supply_mw"][t], 2),
+                "aco_coal_mw": round(pk_map["ACO"]["hourly_coal_mw"][t], 2), "aco_gas_mw": round(pk_map["ACO"]["hourly_gas_mw"][t], 2),
+                "aco_hydro_mw": round(pk_map["ACO"]["hourly_hydro_mw"][t], 2),
             }
             for i in range(n):
-                row[f"ga_g{i+1}"] = round(pk_map["GA"]["g_mat"][t][i], 2)
-                row[f"aco_g{i+1}"] = round(pk_map["ACO"]["g_mat"][t][i], 2)
+                row[f"ga_g{i+1}"] = round(pk_map["GA"]["dispatch_matrix"][t][i], 2)
+                row[f"aco_g{i+1}"] = round(pk_map["ACO"]["dispatch_matrix"][t][i], 2)
             w.writerow(row)
 
     print(f"Saved -> {p_seed}\nSaved -> {p_conv}\nSaved -> {p_best}\nSaved -> {p_24h}")
 
-    if grid.has_real_gso:
+    if grid.has_real_gso_data:
         with open(p_31d, "w", newline="") as f:
             w = csv.writer(f)
             w.writerow([
@@ -394,17 +394,17 @@ def run_multi_seed(grid: GridModel, seeds):
                 "aco_total_rm", "aco_op_rm", "aco_unmet_mwh",
             ])
             for idx, day in enumerate(grid.all_days):
-                p = grid.profiles[day]
-                gd = actual_gso_operating_rm(grid, day)
+                p = grid.day_profiles[day]
+                gd = actual_gso_operating_cost_rm(grid, day)
                 ao = v_all_map["All-ON"]["per_day"][idx]
                 mn = v_all_map[man_lbl]["per_day"][idx]
                 ga = v_all_map["GA"]["per_day"][idx]
                 ac = v_all_map["ACO"]["per_day"][idx]
                 w.writerow([
-                    day, 1 if day in grid.train_days else 0, round(max(p.demand), 1), round(max(p.net), 1),
+                    day, 1 if day in grid.training_days else 0, round(max(p.gross_demand_mw), 1), round(max(p.net_demand_mw), 1),
                     round(gd["operating_rm"], 2), round(ao["total_rm"], 2), round(mn["total_rm"], 2),
-                    round(ga["total_rm"], 2), round(ga["operating_rm"], 2), round(ga["unmet_mwh"], 2),
-                    round(ac["total_rm"], 2), round(ac["operating_rm"], 2), round(ac["unmet_mwh"], 2),
+                    round(ga["total_rm"], 2), round(ga["operating_rm"], 2), round(ga["unmet_demand_mwh"], 2),
+                    round(ac["total_rm"], 2), round(ac["operating_rm"], 2), round(ac["unmet_demand_mwh"], 2),
                 ])
         print(f"Saved -> {p_31d}")
 
@@ -413,9 +413,9 @@ def run_multi_seed(grid: GridModel, seeds):
 
 def run_param_sweeps(grid: GridModel, seeds, default_cache=None):
     """Parameter Sensitivity Study: GA p_mut & ACO rho (1 parallel batch across all cores) -> CSV."""
-    nb = grid.n_bits
-    div = 1e6 if grid.has_real_gso else 1.0
-    fmt = "10.3f" if grid.has_real_gso else "11,.1f"
+    nb = grid.total_chromosome_bits
+    div = 1e6 if grid.has_real_gso_data else 1.0
+    fmt = "10.3f" if grid.has_real_gso_data else "11,.1f"
     pm_default  = GA_PMUT[grid.mode]
     rho_default = ACO_RHO[grid.mode]
 
@@ -491,8 +491,8 @@ def run_param_sweeps(grid: GridModel, seeds, default_cache=None):
         aco_rows.append({"rho": rh, "best_rm": round(b, 2), "mean_rm": round(m, 2),
                          "std_rm": round(sd, 2), "worst_rm": round(w, 2), "mean_time_s": round(mt, 5)})
 
-    p_ga  = os.path.join(BASE_DIR, f"{grid.prefix}param_ga.csv")
-    p_aco = os.path.join(BASE_DIR, f"{grid.prefix}param_aco.csv")
+    p_ga  = os.path.join(BASE_DIRECTORY, f"{grid.file_prefix}param_ga.csv")
+    p_aco = os.path.join(BASE_DIRECTORY, f"{grid.file_prefix}param_aco.csv")
     with open(p_ga, "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(ga_rows[0].keys())); w.writeheader(); w.writerows(ga_rows)
     with open(p_aco, "w", newline="") as f:

@@ -56,7 +56,7 @@ def _footer(fig, mode, pop_size=None, epochs=None, y=0.012, fontsize=7.6):
 
 
 def _units(grid):
-    is_gso = grid.has_real_gso
+    is_gso = grid.has_real_gso_data
     return (
         is_gso,
         1e6 if is_gso else 1e3,
@@ -82,7 +82,7 @@ def plot_convergence(grid, pop_size, epochs, conv, best_map, n_seeds, out_path):
     as_ = np.array([float(r["aco_std_rm"])    / div for r in conv])
 
     fig, ax = plt.subplots(figsize=(10.5, 6.2))
-    ax.plot(evals, rm, color="#64748b", ls="--", lw=1.9, label=f"Random {grid.n_bits}-bit (RM {rm[-1]:.1f}{usym} $\\pm$ {rs[-1]:.1f}{usym})")
+    ax.plot(evals, rm, color="#64748b", ls="--", lw=1.9, label=f"Random {grid.total_chromosome_bits}-bit (RM {rm[-1]:.1f}{usym} $\\pm$ {rs[-1]:.1f}{usym})")
     ax.fill_between(evals, np.maximum(rm - rs, 50.0), rm + rs, color="#94a3b8", alpha=0.18)
     ax.plot(evals, gm, color="#1d4ed8", lw=2.5, marker="o", ms=3.5, markevery=max(1, len(evals)//10),
             label=f"GA Mean (RM {gm[-1]:.2f}{usym} $\\pm$ {gs[-1]:.2f}{usym})")
@@ -109,7 +109,7 @@ def plot_convergence(grid, pop_size, epochs, conv, best_map, n_seeds, out_path):
     )
     ax.set_xlabel(f"Fitness Evaluations (Pop {pop_size} $\\times$ {epochs} Epochs, Averaged Across {n_seeds} Seeds)")
     ax.set_ylabel(f"Best Daily Cost $C_{{\\mathrm{{RM}}}}$ ({unit}" + (", log scale)" if is_gso else ")"))
-    ax.set_title(f"Convergence Curves [{grid.mode.upper()}] ({n_seeds} Seeds, Mean $\\pm$ 1 Std)\n{grid.title} ({grid.n_bits}-Bit Encoding)")
+    ax.set_title(f"Convergence Curves [{grid.mode.upper()}] ({n_seeds} Seeds, Mean $\\pm$ 1 Std)\n{grid.title} ({grid.total_chromosome_bits}-Bit Encoding)")
     ax.grid(True, which="both", alpha=0.28); ax.legend(loc="upper right", framealpha=0.95)
     fig.subplots_adjust(left=0.09, right=0.97, top=0.88, bottom=0.17)
     _footer(fig, grid.mode, pop_size, epochs); fig.savefig(out_path, dpi=180); plt.close(fig)
@@ -142,7 +142,7 @@ def plot_boxplot(grid, pop_size, epochs, p_mut, rho, per_seed, best_map, out_pat
         data_bp, pos_bp = [r_v, g_v, a_v], [1, 2, 3]
         cols_bp, sc_cols = ["#cbd5e1", "#93c5fd", "#fca5a5"], ["#475569", "#1d4ed8", "#dc2626"]
         xlbls = [
-            f"Random {grid.n_bits}-bit\nBest {np.min(r_v):.1f}k | Mean {np.mean(r_v):.1f}k\nStd {np.std(r_v, ddof=dd):.1f}k",
+            f"Random {grid.total_chromosome_bits}-bit\nBest {np.min(r_v):.1f}k | Mean {np.mean(r_v):.1f}k\nStd {np.std(r_v, ddof=dd):.1f}k",
             f"GA ($p_{{\\mathrm{{mut}}}}={p_mut}$)\nBest {np.min(g_v):.1f}k | Mean {np.mean(g_v):.1f}k\nStd {np.std(g_v, ddof=dd):.1f}k | Wins {g_w}/{n_s}",
             f"ACO ($\\rho={rho}$)\nBest {np.min(a_v):.1f}k | Mean {np.mean(a_v):.1f}k\nStd {np.std(a_v, ddof=dd):.1f}k | Wins {a_w}/{n_s}",
         ]
@@ -162,10 +162,10 @@ def plot_boxplot(grid, pop_size, epochs, p_mut, rho, per_seed, best_map, out_pat
                 max(max(np.max(v) for v in data_bp), man_tr) + (2.8 if is_gso else 18))
     ax.set_xticks(pos_bp); ax.set_xticklabels(xlbls)
     ax.set_ylabel(f"Final Daily Cost $C_{{\\mathrm{{RM}}}}$ ({unit})")
-    ax.set_title(f"Final Cost Distribution Across {n_s} Seeds [{grid.mode.upper()}]\nHead-to-Head ({eval_budget:,} Evals, {grid.n_bits} Bits): ACO Wins {a_w}/{n_s}, GA Wins {g_w}/{n_s}")
+    ax.set_title(f"Final Cost Distribution Across {n_s} Seeds [{grid.mode.upper()}]\nHead-to-Head ({eval_budget:,} Evals, {grid.total_chromosome_bits} Bits): ACO Wins {a_w}/{n_s}, GA Wins {g_w}/{n_s}")
     ax.grid(True, axis="y", alpha=0.28); ax.legend(loc="upper left" if is_gso else "upper right", framealpha=0.95)
     if is_gso:
-        txt = f"Off-Scale Baselines:\n  • All-ON: RM {allon_tr:.2f}M/day\n  • Random {grid.n_bits}-bit: Mean RM {np.mean(r_v):.1f}M/day\n    (Best RM {np.min(r_v):.1f}M, Std RM {np.std(r_v, ddof=dd):.1f}M)"
+        txt = f"Off-Scale Baselines:\n  • All-ON: RM {allon_tr:.2f}M/day\n  • Random {grid.total_chromosome_bits}-bit: Mean RM {np.mean(r_v):.1f}M/day\n    (Best RM {np.min(r_v):.1f}M, Std RM {np.std(r_v, ddof=dd):.1f}M)"
         ax.text(0.98, 0.96, txt, transform=ax.transAxes, ha="right", va="top", fontsize=8.3,
                 bbox=dict(boxstyle="round,pad=0.4", fc="#f8fafc", ec="#94a3b8", lw=1.0))
     else:
@@ -212,8 +212,8 @@ def plot_param_study(grid, pop_size, epochs, p_mut, rho, rows, param_key, per_se
                 bbox=dict(boxstyle="round,pad=0.14", fc="white", ec="none", alpha=0.88))
 
     ax.set_xticks(x)
-    ax.set_xticklabels([f"{v:.3f}\n(~{v*grid.n_bits:.1f} flips)" for v in xs_val] if is_ga else [f"{v:.2f}" for v in xs_val])
-    ax.set_xlabel(f"GA Per-Bit Mutation Rate $p_{{\\mathrm{{mut}}}}$ (Expected Flips / {grid.n_bits} Bits)" if is_ga else "ACO Pheromone Evaporation Rate $\\rho$")
+    ax.set_xticklabels([f"{v:.3f}\n(~{v*grid.total_chromosome_bits:.1f} flips)" for v in xs_val] if is_ga else [f"{v:.2f}" for v in xs_val])
+    ax.set_xlabel(f"GA Per-Bit Mutation Rate $p_{{\\mathrm{{mut}}}}$ (Expected Flips / {grid.total_chromosome_bits} Bits)" if is_ga else "ACO Pheromone Evaporation Rate $\\rho$")
     ax.set_ylabel(f"Final Daily Cost $C_{{\\mathrm{{RM}}}}$ ({unit})")
     ax.set_ylim(min(np.min(bests), peer_mean) - (1.5 if is_gso else 10), np.max(means + stds) + (4.0 if is_gso else 27))
     t_sub = "Classic U-Curve: Low Mutation Stalls Truncation GA; High Mutation Disrupts Feasible Solutions" if is_ga else f"Optimal $\\rho = {xs_val[opt_i]:.2f}$ Minimizes Mean Cost (RM {means[opt_i]:.2f}{usym}/day)"
@@ -225,7 +225,7 @@ def plot_param_study(grid, pop_size, epochs, p_mut, rho, rows, param_key, per_se
 
 def plot_capacity(grid, sched, best_map, out_path):
     """Fig 5: Best-of-N 24-hour demand, reserve target & stepped online capacity."""
-    is_gso = grid.has_real_gso
+    is_gso = grid.has_real_gso_data
     p_div, p_unit = (1e3, "GW") if is_gso else (1.0, "MW")
     w_div, w_unit = (1e3, "GWh") if is_gso else (1.0, "MWh")
 
@@ -265,12 +265,12 @@ def plot_capacity(grid, sched, best_map, out_path):
 
 def _compute_alpha_series(grid, sched, pfx):
     """Recompute exact hourly sum(P_min), sum(P_max), and alpha(t) from saved 24h dispatch."""
-    units, n = grid.units, grid.n_gen
+    units, n = grid.generators, grid.num_generators
     pmins, pmaxs, alphas = [], [], []
     for r in sched:
         dn = float(r["net_demand_mw"])
-        spmin = sum(units[i].p_min for i in range(n) if float(r[f"{pfx}{i+1}"]) > 1e-6)
-        spmax = sum(units[i].p_max for i in range(n) if float(r[f"{pfx}{i+1}"]) > 1e-6)
+        spmin = sum(units[i].min_power_mw for i in range(n) if float(r[f"{pfx}{i+1}"]) > 1e-6)
+        spmax = sum(units[i].max_power_mw for i in range(n) if float(r[f"{pfx}{i+1}"]) > 1e-6)
         sp = spmax - spmin
         a = min(1.0, max(0.0, (dn - spmin) / sp)) if sp > 1e-9 else 0.0
         pmins.append(spmin); pmaxs.append(spmax); alphas.append(a)
@@ -279,14 +279,14 @@ def _compute_alpha_series(grid, sched, pfx):
 
 def plot_alpha_dispatch(grid, sched, best_map, out_path):
     """Fig 5b: Shared fleet throttle alpha(t), power operating band, and 24-hour alpha table."""
-    is_gso = grid.has_real_gso
+    is_gso = grid.has_real_gso_data
     p_div, p_unit = (1e3, "GW") if is_gso else (1.0, "MW")
-    units = grid.units
+    units = grid.generators
     hrs = [int(r["hour"]) for r in sched]
     net = [float(r["net_demand_mw"]) for r in sched]
 
-    all_pmin = sum(u.p_min for u in units)
-    all_pmax = sum(u.p_max for u in units)
+    all_pmin = sum(u.min_power_mw for u in units)
+    all_pmax = sum(u.max_power_mw for u in units)
     ao_a = [min(1.0, max(0.0, (dn - all_pmin) / max(all_pmax - all_pmin, 1e-9))) for dn in net]
     ga_pmin, ga_pmax, ga_a = _compute_alpha_series(grid, sched, "ga_g")
     ac_pmin, ac_pmax, ac_a = _compute_alpha_series(grid, sched, "aco_g")
@@ -332,13 +332,13 @@ def plot_alpha_dispatch(grid, sched, best_map, out_path):
 
     t_pk = int(np.argmax(net))
     u0 = units[0]
-    g0_pk = u0.p_min + w_a[t_pk] * (u0.p_max - u0.p_min)
+    g0_pk = u0.min_power_mw + w_a[t_pk] * (u0.max_power_mw - u0.min_power_mw)
     ax2.vlines(t_pk, w_pmin_u[t_pk], w_pmax_u[t_pk], color="#dc2626", lw=2.2, ls=":")
     ax2.annotate(
         f"Peak Hour {t_pk:02d}:00 Check (Best {win} seed={w_seed}):\n"
         f"  $\\sum P_{{\\min}}={w_pmin[t_pk]:,.0f}$,  $\\sum P_{{\\max}}={w_pmax[t_pk]:,.0f}$,  $D_{{\\mathrm{{net}}}}={net[t_pk]:,.0f}$ MW\n"
         f"  $\\alpha({t_pk:02d}:00) = {w_a[t_pk]:.3f}$ ({100*w_a[t_pk]:.1f}%)\n"
-        f"  G01 ({u0.short_name[:14]}): ${u0.p_min:.0f} + {w_a[t_pk]:.3f}({u0.p_max:.0f}-{u0.p_min:.0f}) = {g0_pk:,.1f}$ MW",
+        f"  G01 ({u0.station_name[:14]}): ${u0.min_power_mw:.0f} + {w_a[t_pk]:.3f}({u0.max_power_mw:.0f}-{u0.min_power_mw:.0f}) = {g0_pk:,.1f}$ MW",
         xy=(t_pk, net_u[t_pk]),
         xytext=(0.6 if is_gso else 13.0, (0.08 * max(w_pmax_u)) if is_gso else (0.06 * max(w_pmax_u))),
         bbox=dict(boxstyle="round,pad=0.35", fc="#fffbeb", ec="#d97706", lw=1.0),
@@ -379,7 +379,7 @@ def plot_alpha_dispatch(grid, sched, best_map, out_path):
 def plot_schedule(grid, sched, best_map, algo, out_path):
     """Figs 6 & 7: Best-of-N 24-hour unit-by-unit dispatch heatmap (GA or ACO)."""
     is_gso, div, _, usym, _ = _units(grid)
-    n = grid.n_gen
+    n = grid.num_generators
     w_div, w_unit = (1e3, "GWh") if is_gso else (1.0, "MWh")
     pfx_col = "ga_g" if algo == "GA" else "aco_g"
     cmap_name = "YlGnBu" if algo == "GA" else "YlOrRd"
@@ -389,7 +389,7 @@ def plot_schedule(grid, sched, best_map, algo, out_path):
         for i in range(n):
             mw = float(sched[t][f"{pfx_col}{i+1}"])
             mat_mw[i, t] = mw
-            mat_pct[i, t] = 100.0 * mw / grid.units[i].p_max if mw > 1e-6 else np.nan
+            mat_pct[i, t] = 100.0 * mw / grid.generators[i].max_power_mw if mw > 1e-6 else np.nan
 
     fig, ax = plt.subplots(figsize=(13.2, 10.6) if is_gso else (12.0, 6.4))
     cmap = plt.get_cmap(cmap_name).copy(); cmap.set_bad(color="#f1f5f9")
@@ -397,7 +397,7 @@ def plot_schedule(grid, sched, best_map, algo, out_path):
 
     if is_gso:
         for i in range(1, n):
-            if grid.units[i].gen_class != grid.units[i-1].gen_class and grid.units[i].gen_class in ("Hydro", "CCGT-New", "CCGT-Mid", "CCGT-Old", "Gas-Conv"):
+            if grid.generators[i].generator_class != grid.generators[i-1].generator_class and grid.generators[i].generator_class in ("Hydro", "CCGT-New", "CCGT-Mid", "CCGT-Old", "Gas-Conv"):
                 ax.axhline(i - 0.5, color="#0f172a", lw=1.3, ls="--")
     else:
         for i in range(n):
@@ -408,13 +408,13 @@ def plot_schedule(grid, sched, best_map, algo, out_path):
 
     rec = best_map[algo]
     ylabels = []
-    for i, u in enumerate(grid.units):
+    for i, u in enumerate(grid.generators):
         qv, dc, up = int(rec[f"q{i+1}"]), float(rec[f"dcut{i+1}"]), int(rec[f"up{i+1}"])
         if is_gso:
             tag = "OFF" if qv == 15 else f"{dc/1e3:.1f}GW"
-            ylabels.append(f"G{i+1:02d} {u.short_name[:27]:27s} [{u.gen_class:8s}] ({u.p_max:4.0f} MW) | {tag:>5s} {up:2d}h")
+            ylabels.append(f"G{i+1:02d} {u.station_name[:27]:27s} [{u.generator_class:8s}] ({u.max_power_mw:4.0f} MW) | {tag:>5s} {up:2d}h")
         else:
-            ylabels.append(f"G{i+1:02d} [{u.gen_class:9s}] ({u.p_max:3.0f} MW) | b={qv/15:.2f} ({dc:4.0f} MW) {up:2d}h")
+            ylabels.append(f"G{i+1:02d} [{u.generator_class:9s}] ({u.max_power_mw:3.0f} MW) | b={qv/15:.2f} ({dc:4.0f} MW) {up:2d}h")
 
     ax.set_yticks(range(n)); ax.set_yticklabels(ylabels, fontfamily="monospace", fontsize=7.8 if is_gso else 8.6)
     ax.set_xticks(range(0, 24, 2)); ax.set_xticklabels([f"{h:02d}:00" for h in range(0, 24, 2)])
@@ -476,24 +476,24 @@ def plot_cost_breakdown(grid, best_map, gso_pk, out_path):
 
 def plot_chromosomes(grid, best_map, sched, out_path):
     """Fig 9: Best-of-N decoded binary -> decimal -> cut-in MW + Avg alpha table + Heaviside equation."""
-    is_gso = grid.has_real_gso
-    n, nb = grid.n_gen, grid.n_bits
+    is_gso = grid.has_real_gso_data
+    n, nb = grid.num_generators, grid.total_chromosome_bits
     ga_b, ac_b = best_map["GA"], best_map["ACO"]
     _, _, ga_a = _compute_alpha_series(grid, sched, "ga_g")
     _, _, ac_a = _compute_alpha_series(grid, sched, "aco_g")
 
-    fig = plt.figure(figsize=(15.4, 11.8) if is_gso else (14.2, 8.0))
+    fig = plt.figure(figsize=(17.5, 14.2) if is_gso else (16.0, 9.6))
     fig.suptitle(f"Best-of-N Decoded {nb}-Bit Chromosomes, Throttle $\\alpha(t)$ & Heaviside Equation [{grid.mode.upper()}]",
                  fontsize=12.6, fontweight="bold", y=0.978 if is_gso else 0.968)
 
     if is_gso:
         s1 = f"Best GA (seed={ga_b['best_seed']}): Train RM {float(ga_b['train_rm_day'])/1e6:.2f}M/d | Peak RM {float(ga_b['peak_total_rm'])/1e6:.2f}M | 31d Avg RM {float(ga_b['month31_mean_total_rm'])/1e6:.2f}M/d ({ga_b['month31_zero_blackout_days']}/31 ZB) | $\\alpha(t)\\in[{min(ga_a):.2f},{max(ga_a):.2f}]$"
         s2 = f"Best ACO (seed={ac_b['best_seed']}): Train RM {float(ac_b['train_rm_day'])/1e6:.2f}M/d | Peak RM {float(ac_b['peak_total_rm'])/1e6:.2f}M | 31d Avg RM {float(ac_b['month31_mean_total_rm'])/1e6:.2f}M/d ({ac_b['month31_zero_blackout_days']}/31 ZB) | $\\alpha(t)\\in[{min(ac_a):.2f},{max(ac_a):.2f}]$"
-        s3 = f"Equation: $S(\\mathbf{{b}},t)=\\sum_{{i=1}}^{{{n}}}\\, u\\!\\left(D_{{\\mathrm{{net}}}}(t)-({grid.d_cut_base_mw:,.0f}+{grid.d_cut_step_mw:.0f}\\,q_i)\\right)\\!\\left[P_{{\\min,i}}+\\alpha(t)(P_{{\\max,i}}-P_{{\\min,i}})\\right]$,   $q_i=8b_{{i,3}}+4b_{{i,2}}+2b_{{i,1}}+b_{{i,0}}$"
+        s3 = f"Equation: $S(\\mathbf{{b}},t)=\\sum_{{i=1}}^{{{n}}}\\, u\\!\\left(D_{{\\mathrm{{net}}}}(t)-({grid.cut_in_base_mw:,.0f}+{grid.cut_in_step_mw:.0f}\\,q_i)\\right)\\!\\left[P_{{\\min,i}}+\\alpha(t)(P_{{\\max,i}}-P_{{\\min,i}})\\right]$,   $q_i=8b_{{i,3}}+4b_{{i,2}}+2b_{{i,1}}+b_{{i,0}}$"
     else:
         s1 = f"Best GA (seed={ga_b['best_seed']}): RM {float(ga_b['peak_total_rm']):,.2f}/day | Waste = {float(ga_b['peak_waste_mwh']):,.0f} MWh | Uptime = {ga_b['peak_uptime_h']} unit-h | $\\alpha(t)\\in[{min(ga_a):.2f},{max(ga_a):.2f}]$"
         s2 = f"Best ACO (seed={ac_b['best_seed']}): RM {float(ac_b['peak_total_rm']):,.2f}/day | Waste = {float(ac_b['peak_waste_mwh']):,.0f} MWh | Uptime = {ac_b['peak_uptime_h']} unit-h | $\\alpha(t)\\in[{min(ac_a):.2f},{max(ac_a):.2f}]$"
-        s3 = f"Equation: $S(\\mathbf{{b}},t)=\\sum_{{i=1}}^{{{n}}}\\, u\\!\\left(D(t)-({grid.d_cut_base_mw:,.0f}+{grid.d_cut_step_mw:.0f}\\,q_i)\\right)\\!\\left[P_{{\\min,i}}+\\alpha(t)(P_{{\\max,i}}-P_{{\\min,i}})\\right]$,   $q_i=8b_{{i,3}}+4b_{{i,2}}+2b_{{i,1}}+b_{{i,0}}$"
+        s3 = f"Equation: $S(\\mathbf{{b}},t)=\\sum_{{i=1}}^{{{n}}}\\, u\\!\\left(D(t)-({grid.cut_in_base_mw:,.0f}+{grid.cut_in_step_mw:.0f}\\,q_i)\\right)\\!\\left[P_{{\\min,i}}+\\alpha(t)(P_{{\\max,i}}-P_{{\\min,i}})\\right]$,   $q_i=8b_{{i,3}}+4b_{{i,2}}+2b_{{i,1}}+b_{{i,0}}$"
 
     ax_box = fig.add_axes([0.04, 0.855 if is_gso else 0.755, 0.92, 0.095 if is_gso else 0.16])
     ax_box.set_facecolor("#f8fafc")
@@ -502,14 +502,20 @@ def plot_chromosomes(grid, best_map, sched, out_path):
     ax_box.set_xticks([]); ax_box.set_yticks([])
     ax_box.text(0.5, 0.52, f"{s1}\n{s2}\n{s3}", ha="center", va="center", fontsize=8.6 if is_gso else 8.8, linespacing=1.65, transform=ax_box.transAxes)
 
-    ax = fig.add_axes([0.02, 0.060 if is_gso else 0.115, 0.96, 0.768 if is_gso else 0.61]); ax.axis("off")
+    ax = fig.add_axes([0.015, 0.045 if is_gso else 0.085, 0.97, 0.795 if is_gso else 0.65])
+    ax.axis("off")
+
+    raw_widths = [0.038, 0.165, 0.078, 0.056, 0.056, 0.038, 0.080, 0.044, 0.058, 0.056, 0.038, 0.080, 0.044, 0.058]
+    w_sum = sum(raw_widths)
+    col_widths = [w / w_sum for w in raw_widths]  # fills 100% of ax width
+
     col_labels = [
         "ID", "Station / Generator", "Class", "$P_{\\max}$\n(MW)",
         "GA\n4-bit", "GA\n$q_i$", "GA $D_{\\mathrm{cut}}$\n(MW)", "GA\nUp", "GA\nAvg $\\alpha$",
         "ACO\n4-bit", "ACO\n$q_i$", "ACO $D_{\\mathrm{cut}}$\n(MW)", "ACO\nUp", "ACO\nAvg $\\alpha$",
     ]
     rows_tbl, cell_colors = [], []
-    for i, u in enumerate(grid.units):
+    for i, u in enumerate(grid.generators):
         gq, aq = int(ga_b[f"q{i+1}"]), int(ac_b[f"q{i+1}"])
         gdc = "OFF" if (is_gso and gq == 15) else f"{float(ga_b[f'dcut{i+1}']):,.0f}"
         adc = "OFF" if (is_gso and aq == 15) else f"{float(ac_b[f'dcut{i+1}']):,.0f}"
@@ -518,23 +524,33 @@ def plot_chromosomes(grid, best_map, sched, out_path):
         ga_astr = f"{np.mean(ga_on_a):.2f}" if ga_on_a else "OFF"
         ac_astr = f"{np.mean(ac_on_a):.2f}" if ac_on_a else "OFF"
         rows_tbl.append([
-            f"G{i+1:02d}", u.short_name, u.gen_class, f"{u.p_max:,.0f}",
+            f"G{i+1:02d}", u.station_name, u.generator_class, f"{u.max_power_mw:,.0f}",
             ga_b[f"bin{i+1}"], str(gq), gdc, f"{ga_b[f'up{i+1}']}h", ga_astr,
             ac_b[f"bin{i+1}"], str(aq), adc, f"{ac_b[f'up{i+1}']}h", ac_astr,
         ])
-        cell_colors.append([CLASS_BG.get(u.gen_class, "#ffffff")] * len(col_labels))
+        cell_colors.append([CLASS_BG.get(u.generator_class, "#ffffff")] * len(col_labels))
 
-    tbl = ax.table(cellText=rows_tbl, colLabels=col_labels, cellColours=cell_colors,
-                   colWidths=[0.038, 0.165, 0.078, 0.056, 0.056, 0.038, 0.080, 0.044, 0.058, 0.056, 0.038, 0.080, 0.044, 0.058],
-                   loc="center", cellLoc="center")
-    tbl.auto_set_font_size(False); tbl.set_fontsize(7.7 if is_gso else 8.7); tbl.scale(1.0, 1.13 if is_gso else 1.52)
+    tbl = ax.table(
+        cellText=rows_tbl,
+        colLabels=col_labels,
+        cellColours=cell_colors,
+        colWidths=col_widths,
+        bbox=[0.0, 0.0, 1.0, 1.0],  # stretches table across full ax width & height
+        cellLoc="center",
+    )
+
+    tbl.auto_set_font_size(False)
+    tbl.set_fontsize(9.4 if is_gso else 10.6)
     for (r, c), cell in tbl.get_celld().items():
         cell.set_edgecolor("#cbd5e1")
         if r == 0:
-            cell.set_facecolor("#1e293b"); cell.set_text_props(color="white", fontweight="bold", fontsize=7.8 if is_gso else 8.6)
-            cell.set_height(cell.get_height() * 1.6)
-        elif c == 1: cell.set_text_props(ha="left")
-        elif c in (4, 9): cell.set_text_props(fontfamily="monospace", fontweight="bold")
+            cell.set_facecolor("#1e293b")
+            cell.set_text_props(color="white", fontweight="bold", fontsize=9.5 if is_gso else 10.5)
+        elif c == 1:
+            cell.set_text_props(ha="left")
+        elif c in (4, 9):
+            cell.set_text_props(fontfamily="monospace", fontweight="bold")
+
 
     _footer(fig, grid.mode, y=0.010, fontsize=7.6); fig.savefig(out_path, dpi=180); plt.close(fig)
 
@@ -608,7 +624,7 @@ def plot_all(grid, base_dir, pop_size, epochs, p_mut, rho, gso_pk=None):
     """Render all standalone figures strictly from saved CSVs."""
     global _FOOTER_POP_SIZE, _FOOTER_EPOCHS
     _FOOTER_POP_SIZE, _FOOTER_EPOCHS = pop_size, epochs
-    pref = grid.prefix
+    pref = grid.file_prefix
     per_seed  = _load_csv(os.path.join(base_dir, f"{pref}per_seed.csv"))
     conv      = _load_csv(os.path.join(base_dir, f"{pref}convergence.csv"))
     param_ga  = _load_csv(os.path.join(base_dir, f"{pref}param_ga.csv"))
@@ -639,7 +655,7 @@ def plot_all(grid, base_dir, pop_size, epochs, p_mut, rho, gso_pk=None):
     plot_cost_breakdown(grid, best_map, gso_pk, outputs[8])
     plot_chromosomes(grid, best_map, sched, outputs[9])
 
-    if grid.has_real_gso:
+    if grid.has_real_gso_data:
         p10 = os.path.join(base_dir, f"{pref}fig10_fuel_mix_vs_gso.png")
         p11 = os.path.join(base_dir, f"{pref}fig11_31day_validation.png")
         days31 = _load_csv(os.path.join(base_dir, f"{pref}best_31days.csv"))

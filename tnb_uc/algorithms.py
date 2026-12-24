@@ -1,11 +1,11 @@
 """
 algorithms.py — Optimization Algorithms Using Direct C-Style Globals & 4-Bit Bitmasks
-Chromosome layout (equivalent to C: uint8_t pop[POP_SIZE][N_GEN]):
-  q[i] in 0b0000..0b1111 (0..15)  ->  b_i = q[i] / 15.0  ->  D_cut,i = D_base + D_step * q[i]
+Chromosome layout (equivalent to C: uint8_t population[POPULATION_SIZE][num_generators]):
+  q[i] in 0b0000..0b1111 (0..15)  ->  b_i = q[i] / 15.0  ->  D_cut,i = cut_in_base_mw + cut_in_step_mw * q[i]
   - GA crossover : direct bitmask (&, |) across two DISTINCT parents via rng.sample(survivors, 2)
-  - GA mutation  : direct XOR bit flip   q[i] ^= (1 << bit)
+  - GA mutation  : direct XOR bit flip   child[i] ^= (1 << bit)
   - ACO sampling : direct bitwise OR     word |= (1 << bit)
-  - ACO deposit  : direct bit shift test (q[i] >> bit) & 1
+  - ACO deposit  : direct bit shift test (word >> bit) & 1
 
 Imports ONLY uc_model.py (zero classes, zero config wrappers, zero CSV/plotting logic).
 """
@@ -13,7 +13,7 @@ Imports ONLY uc_model.py (zero classes, zero config wrappers, zero CSV/plotting 
 import random
 import time
 
-from uc_model import BIT_MASK_4, BITS_PER_GEN, GridModel, evaluate_q_rm
+from uc_model import BITS_PER_GENERATOR, FOUR_BIT_MASK, GridModel, evaluate_integer_chromosome_rm
 
 # ===========================================================================
 # Global Constants (C #define Style — Edit All Hyperparameters Right Here)
@@ -46,120 +46,127 @@ ACO_RHO_SWEEP    = (0.05, 0.10, 0.20, 0.40, 0.60, 0.80, 1.0)
 def run_random(seed: int, grid: GridModel):
     """Baseline: uniform random N x 4-bit integers (0b0000..0b1111) under POP_SIZE x EPOCHS budget."""
     rng = random.Random(seed)
-    n_gen = grid.n_gen
-    t0 = time.perf_counter()
-    best_cost, best_q = float("inf"), None
-    hist_best = []
+    num_generators = grid.num_generators
+    start_time = time.perf_counter()
+    best_cost, best_chromosome = float("inf"), None
+    best_cost_history = []
 
     for _ in range(EPOCHS):
         for _ in range(POP_SIZE):
-            q = [rng.randint(0, BIT_MASK_4) for _ in range(n_gen)]
-            c = evaluate_q_rm(q, grid)
-            if c < best_cost:
-                best_cost, best_q = c, q[:]
-        hist_best.append(best_cost)
+            chromosome = [rng.randint(0, FOUR_BIT_MASK) for _ in range(num_generators)]
+            cost = evaluate_integer_chromosome_rm(chromosome, grid)
+            if cost < best_cost:
+                best_cost, best_chromosome = cost, chromosome[:]
+        best_cost_history.append(best_cost)
 
-    return best_q, best_cost, hist_best, time.perf_counter() - t0
+    return best_chromosome, best_cost, best_cost_history, time.perf_counter() - start_time
 
 
 def run_ga(seed: int, grid: GridModel, p_mut: float = None):
     """
-    Truncation GA on 4-bit integer array pop[POP_SIZE][N_GEN]:
+    Truncation GA on 4-bit integer array population[POP_SIZE][num_generators]:
       - Every epoch (1 generation): evaluate POP_SIZE, cull bottom GA_KILL_FRAC, keep GA_KEEP_TOP
       - Pick TWO DISTINCT parents via rng.sample(survivors, 2) (zero self-mating)
       - Single-point bitmask crossover (&, |) + XOR bit-flip mutation (^=)
     """
     rng = random.Random(seed)
-    n_gen, n_bits = grid.n_gen, grid.n_bits
-    pm = GA_PMUT[grid.mode] if p_mut is None else p_mut
-    t0 = time.perf_counter()
+    num_generators = grid.num_generators
+    total_bits     = grid.total_chromosome_bits
+    mutation_rate  = GA_PMUT[grid.mode] if p_mut is None else p_mut
+    start_time = time.perf_counter()
 
-    pop = [[rng.randint(0, BIT_MASK_4) for _ in range(n_gen)] for _ in range(POP_SIZE)]
-    best_cost, best_q = float("inf"), None
-    hist_best = []
+    population = [[rng.randint(0, FOUR_BIT_MASK) for _ in range(num_generators)] for _ in range(POP_SIZE)]
+    best_cost, best_chromosome = float("inf"), None
+    best_cost_history = []
 
     for _ in range(EPOCHS):
-        scored = sorted(((evaluate_q_rm(q, grid), q) for q in pop), key=lambda x: x[0])
-        if scored[0][0] < best_cost:
-            best_cost, best_q = scored[0][0], scored[0][1][:]
-        hist_best.append(best_cost)
+        scored_population = sorted(
+            ((evaluate_integer_chromosome_rm(chromosome, grid), chromosome) for chromosome in population),
+            key=lambda item: item[0],
+        )
+        if scored_population[0][0] < best_cost:
+            best_cost, best_chromosome = scored_population[0][0], scored_population[0][1][:]
+        best_cost_history.append(best_cost)
 
-        survivors = [q for _, q in scored[:GA_KEEP_TOP]]
-        next_pop = [q[:] for q in survivors]
+        survivors       = [chromosome for _, chromosome in scored_population[:GA_KEEP_TOP]]
+        next_population = [chromosome[:] for chromosome in survivors]
 
-        while len(next_pop) < POP_SIZE:
-            p1, p2 = rng.sample(survivors, 2)               # Guarantees p1 != p2 (no inbreeding)
+        while len(next_population) < POP_SIZE:
+            parent_1, parent_2 = rng.sample(survivors, 2)        # Guarantees distinct parents (no inbreeding)
             if rng.random() < P_CROSSOVER:
-                bit_cut = rng.randint(1, n_bits - 1)
-                idx, offset = divmod(bit_cut, BITS_PER_GEN)
-                if offset == 0:
-                    child = p1[:idx] + p2[idx:]
+                bit_cut = rng.randint(1, total_bits - 1)
+                station_index, bit_offset = divmod(bit_cut, BITS_PER_GENERATOR)
+                if bit_offset == 0:
+                    child = parent_1[:station_index] + parent_2[station_index:]
                 else:
-                    lo_mask = (1 << (BITS_PER_GEN - offset)) - 1
-                    hi_mask = BIT_MASK_4 ^ lo_mask
-                    mid = (p1[idx] & hi_mask) | (p2[idx] & lo_mask)
-                    child = p1[:idx] + [mid] + p2[idx + 1:]
+                    low_mask  = (1 << (BITS_PER_GENERATOR - bit_offset)) - 1
+                    high_mask = FOUR_BIT_MASK ^ low_mask
+                    boundary_gene = (parent_1[station_index] & high_mask) | (parent_2[station_index] & low_mask)
+                    child = parent_1[:station_index] + [boundary_gene] + parent_2[station_index + 1:]
             else:
-                child = p1[:]
+                child = parent_1[:]
 
-            for i in range(n_gen):
-                for bit in range(BITS_PER_GEN):
-                    if rng.random() < pm:
-                        child[i] ^= (1 << bit)              # Direct C-style XOR bit flip
-            next_pop.append(child)
-        pop = next_pop
+            for station_index in range(num_generators):
+                for bit_index in range(BITS_PER_GENERATOR):
+                    if rng.random() < mutation_rate:
+                        child[station_index] ^= (1 << bit_index)  # Direct C-style XOR bit flip
+            next_population.append(child)
+        population = next_population
 
-    return best_q, best_cost, hist_best, time.perf_counter() - t0
+    return best_chromosome, best_cost, best_cost_history, time.perf_counter() - start_time
 
 
 def run_aco(seed: int, grid: GridModel, rho: float = None):
     """
-    Bit-Slot ACO on pheromone tables w0[station][bit], w1[station][bit] (bit 0=LSB .. 3=MSB):
-      - Every epoch: sample POP_SIZE ants via bitwise OR (word |= 1 << bit)
-      - Evaporate pheromones by (1 - rho), floored at TAU_MIN
-      - Deposit Q / (cost + 1) on top ACO_ELITE_TOP ants via bit test ((word >> bit) & 1)
+    Bit-Slot ACO on weight tables weight_zero[station][bit], weight_one[station][bit] (bit 0=LSB .. 3=MSB):
+      - Every epoch: sample POP_SIZE fresh solutions via bitwise OR (gene_word |= 1 << bit)
+      - Decay weights by (1 - rho), floored at TAU_MIN
+      - Add Q / (cost + 1) on top ACO_ELITE_TOP solutions via bit test ((gene_word >> bit) & 1)
     """
     rng = random.Random(seed)
-    n_gen = grid.n_gen
-    q_dep = ACO_Q_DEPOSIT[grid.mode]
-    evap = 1.0 - (ACO_RHO[grid.mode] if rho is None else rho)
-    t0 = time.perf_counter()
+    num_generators  = grid.num_generators
+    deposit_scale   = ACO_Q_DEPOSIT[grid.mode]
+    retention_factor = 1.0 - (ACO_RHO[grid.mode] if rho is None else rho)
+    start_time = time.perf_counter()
 
-    w0 = [[1.0] * BITS_PER_GEN for _ in range(n_gen)]
-    w1 = [[1.0] * BITS_PER_GEN for _ in range(n_gen)]
-    best_cost, best_q = float("inf"), None
-    hist_best = []
+    weight_zero = [[1.0] * BITS_PER_GENERATOR for _ in range(num_generators)]
+    weight_one  = [[1.0] * BITS_PER_GENERATOR for _ in range(num_generators)]
+    best_cost, best_chromosome = float("inf"), None
+    best_cost_history = []
 
     for _ in range(EPOCHS):
-        ants = []
+        candidates = []
         for _ in range(POP_SIZE):
-            q = [0] * n_gen
-            for i in range(n_gen):
-                word = 0
-                for bit in range(BITS_PER_GEN):
-                    if rng.random() < (w1[i][bit] / (w0[i][bit] + w1[i][bit])):
-                        word |= (1 << bit)
-                q[i] = word
-            ants.append((evaluate_q_rm(q, grid), q))
-        ants.sort(key=lambda x: x[0])
+            chromosome = [0] * num_generators
+            for station_index in range(num_generators):
+                gene_word = 0
+                for bit_index in range(BITS_PER_GENERATOR):
+                    prob_one = weight_one[station_index][bit_index] / (
+                        weight_zero[station_index][bit_index] + weight_one[station_index][bit_index]
+                    )
+                    if rng.random() < prob_one:
+                        gene_word |= (1 << bit_index)
+                chromosome[station_index] = gene_word
+            candidates.append((evaluate_integer_chromosome_rm(chromosome, grid), chromosome))
+        candidates.sort(key=lambda item: item[0])
 
-        if ants[0][0] < best_cost:
-            best_cost, best_q = ants[0][0], ants[0][1][:]
-        hist_best.append(best_cost)
+        if candidates[0][0] < best_cost:
+            best_cost, best_chromosome = candidates[0][0], candidates[0][1][:]
+        best_cost_history.append(best_cost)
 
-        for i in range(n_gen):
-            for bit in range(BITS_PER_GEN):
-                w0[i][bit] = max(TAU_MIN, evap * w0[i][bit])
-                w1[i][bit] = max(TAU_MIN, evap * w1[i][bit])
+        for station_index in range(num_generators):
+            for bit_index in range(BITS_PER_GENERATOR):
+                weight_zero[station_index][bit_index] = max(TAU_MIN, retention_factor * weight_zero[station_index][bit_index])
+                weight_one[station_index][bit_index]  = max(TAU_MIN, retention_factor * weight_one[station_index][bit_index])
 
-        for c, q in ants[:ACO_ELITE_TOP]:
-            dep = q_dep / (c + 1.0)
-            for i in range(n_gen):
-                word = q[i]
-                for bit in range(BITS_PER_GEN):
-                    if (word >> bit) & 1:
-                        w1[i][bit] += dep
+        for cost, chromosome in candidates[:ACO_ELITE_TOP]:
+            deposit = deposit_scale / (cost + 1.0)
+            for station_index in range(num_generators):
+                gene_word = chromosome[station_index]
+                for bit_index in range(BITS_PER_GENERATOR):
+                    if (gene_word >> bit_index) & 1:
+                        weight_one[station_index][bit_index] += deposit
                     else:
-                        w0[i][bit] += dep
+                        weight_zero[station_index][bit_index] += deposit
 
-    return best_q, best_cost, hist_best, time.perf_counter() - t0
+    return best_chromosome, best_cost, best_cost_history, time.perf_counter() - start_time
