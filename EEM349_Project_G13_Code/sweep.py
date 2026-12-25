@@ -6,7 +6,7 @@ Provides 4 public functions called by main.py:
   - run_multi_seed(grid, seeds)
   - run_param_sweeps(grid, seeds, default_cache=None)
 
-Imports ONLY uc_model.py and algorithms.py (zero nested functions, zero lambdas, zero comprehensions).
+Imports ONLY uc_model.py, model_gso.py & algorithms.py.
 """
 
 import concurrent.futures

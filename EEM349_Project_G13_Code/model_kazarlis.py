@@ -6,7 +6,8 @@ Pure academic benchmark data (ZERO pandas, ZERO real GSO CSV logic).
   - 4-bit window    : D_cut,i = 0 + 100 * q_i  in [0, 1500] MW  (40-bit search space, 2^40 = 1.10e12)
 """
 
-from uc_model import HOURS_PER_DAY, DayProfile, Generator, GridModel
+from uc_model import HOURS_PER_DAY, EXCHANGE_RATE_RM_PER_USD, DayProfile, Generator, GridModel
+
 
 # ===========================================================================
 # Mode A Global Data Tables (Kazarlis 1996 10-Unit System + District X)
@@ -24,9 +25,7 @@ DISTRICT_X_SECTOR_PEAKS_MW = {
 }
 
 # Tuple columns:
-#   (station_name, fuel_type, generator_class, min_power_mw, max_power_mw,
-#    fuel_no_load_rm_per_hour, fuel_linear_rm_per_mwh, fuel_quadratic_rm_per_mw2_hour,
-#    variable_maintenance_rm_per_mwh, labour_cost_rm_per_hour, startup_cost_rm)
+#   (station_name, fuel_type, generator_class, min_power_mw, max_power_mw, fuel_no_load_rm_per_hour, fuel_linear_rm_per_mwh, fuel_quadratic_rm_per_mw2_hour, variable_maintenance_rm_per_mwh, labour_cost_rm_per_hour, startup_cost_rm)
 KAZARLIS_GENERATOR_TABLE = (
     ("Unit 1",  "Coal", "Coal-Base", 150.0, 455.0, 1000.0, 16.19, 0.00048, 15.0, 450.0, 4500.0),
     ("Unit 2",  "Coal", "Coal-Base", 150.0, 455.0,  970.0, 17.26, 0.00031, 15.0, 450.0, 5000.0),

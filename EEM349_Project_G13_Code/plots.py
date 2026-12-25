@@ -632,7 +632,7 @@ def plot_model_equations(grid, out_path):
     if is_gso:
         src_lines = [
             "Model Sources & Citations (100% Malaysia-Only Real Grid Data + Academic UC Formulation):",
-            "• Real Power Stations & Telemetry (3 local CSVs in tnb_uc/): GSO Malaysia TAAC 2024 PowerStation (33 dispatchable + 22 solar), SystemDemand & CurrentGen Nov 2026 — https://www.gso.org.my/SystemData/",
+            "• Real Power Stations & Telemetry (3 local CSVs in EEM349_Project_G13_Code/): GSO Malaysia TAAC 2024 PowerStation (33 dispatchable + 22 solar), SystemDemand & CurrentGen Nov 2026 — https://www.gso.org.my/SystemData/",
             "• Regulated RP4 (2025–2027) Tariffs & Plant-Class Parameters: Single Buyer Malaysia (https://www.singlebuyer.com.my/), Suruhanjaya Tenaga Malaysian ESI (https://www.st.gov.my/, https://myenergystats.st.gov.my), TNB (https://www.tnb.com.my/)",
             "• Quadratic Fuel & UC Objective Structure: Kazarlis et al. (1996) IEEE Trans. Power Syst. 11(1); Vaisakh & Srinivas (2011) Appl. Soft Comput. 11(2) Eq.(1)–(4); Sarjiya et al. (2015) JATIT 72(3) Eq.(1)–(5); Dorigo & Di Caro (1999) ACO",
         ]

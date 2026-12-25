@@ -21,6 +21,8 @@ BITS_PER_GENERATOR        = 4
 FOUR_BIT_MASK             = (1 << BITS_PER_GENERATOR) - 1   # 0b1111 = 15 (max 4-bit unsigned value)
 HOURS_PER_DAY             = 24
 SPINNING_RESERVE_FRACTION = 0.10                            # 10% N-1 spinning reserve requirement
+EXCHANGE_RATE_RM_PER_USD  = 4.307
+
 
 
 # ===========================================================================

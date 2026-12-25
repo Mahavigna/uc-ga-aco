@@ -15,15 +15,15 @@ Running `--mode both` executes both the academic 10-unit benchmark and the real 
 
 ```bash
 # Recommended: reproduce BOTH modes, all CSVs, and all standalone figures (50 seeds each)
-python3 tnb_uc/main.py --mode both
+python3 EEM349_Project_G13_Code/main.py --mode both
 
 # Individual mode execution (default: --seeds 50):
-python3 tnb_uc/main.py --mode kazarlis            # 10-unit academic benchmark (~30 s on 12 cores)
-python3 tnb_uc/main.py --mode gso                 # 33-station Malaysia grid (~4.5 min on 12 cores)
+python3 EEM349_Project_G13_Code/main.py --mode kazarlis            # 10-unit academic benchmark (~30 s on 12 cores)
+python3 EEM349_Project_G13_Code/main.py --mode gso                 # 33-station Malaysia grid (~4.5 min on 12 cores)
 
 # Fast verification or plot-only regeneration from saved CSVs:
-python3 tnb_uc/main.py --mode both --seeds 1      # 1-seed smoke test (~8 s)
-python3 tnb_uc/main.py --mode both --plot-only    # Re-render all PNGs from CSVs (~5 s)
+python3 EEM349_Project_G13_Code/main.py --mode both --seeds 1      # 1-seed smoke test (~8 s)
+python3 EEM349_Project_G13_Code/main.py --mode both --plot-only    # Re-render all PNGs from CSVs (~5 s)
 ```
 
 ### Exact Reproducibility Settings
@@ -36,7 +36,7 @@ python3 tnb_uc/main.py --mode both --plot-only    # Re-render all PNGs from CSVs
 
 ---
 
-## 2. Software Architecture & Design Rationale (`tnb_uc/`)
+## 2. Software Architecture & Design Rationale (`EEM349_Project_G13_Code/`)
 
 The codebase is organized into seven single-responsibility, C-style procedural modules inside one flat folder with strictly acyclic imports:
 
@@ -135,7 +135,7 @@ Guardrail penalties enforce zero unmet demand (`Unmet`), `10%` N-1 spinning rese
 
 ## 4. Supporting Data Files & Official Sources
 
-### Local Raw Datasets (`tnb_uc/`, Malaysia-Only)
+### Local Raw Datasets (`EEM349_Project_G13_Code/`, Malaysia-Only)
 1. **`gso_power_stations_taac2024.csv`**: 55 Peninsular Malaysia power stations (`33` dispatchable `28,382.43 MW`, `22` LSS solar `1,089.88 MW`). Source: GSO Malaysia / Single Buyer TAAC 2024 — https://www.gso.org.my/SystemData/PowerStation.aspx
 2. **`SystemDemand(01-Nov-2026_to_01-Dec-2026).csv`**: `4,439` 10-minute Peninsular Malaysia demand records (`31` days). Source: GSO Malaysia — https://www.gso.org.my/SystemData/SystemDemand.aspx
 3. **`gso_currentgen_1month.csv`**: `4,462` 10-minute fuel generation mix records (`Coal, Gas, CoGen, Oil, Hydro, Solar`). Source: GSO Malaysia — https://www.gso.org.my/SystemData/CurrentGen.aspx
@@ -174,7 +174,7 @@ Guardrail penalties enforce zero unmet demand (`Unmet`), `10%` N-1 spinning rese
 
 ---
 
-## 6. Generated Output Files (`tnb_uc/`)
+## 6. Generated Output Files (`EEM349_Project_G13_Code/`)
 
 - **CSV Outputs (`{kazarlis_, gso_}`)**: `scenarios.csv`, `per_seed.csv`, `convergence.csv`, `param_ga.csv`, `param_aco.csv`, `best_summary.csv`, `best_schedule_24h.csv`, and `gso_best_31days.csv`.
 - **Standalone Figures**:

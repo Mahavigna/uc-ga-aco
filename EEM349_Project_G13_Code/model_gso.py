@@ -1,6 +1,6 @@
 """
 model_gso.py — Mode B Data Loader: Real Peninsular Malaysia National Grid (Plain C-Style Python)
-Loads 100% Malaysia-only data from 3 local CSV files inside tnb_uc/:
+Loads 100% Malaysia-only data from 3 local CSV files inside EEM349_Project_G13_Code/:
   1. gso_power_stations_taac2024.csv               (https://www.gso.org.my/SystemData/PowerStation.aspx)
   2. SystemDemand(01-Nov-2026_to_01-Dec-2026).csv  (https://www.gso.org.my/SystemData/SystemDemand.aspx)
   3. gso_currentgen_1month.csv                     (https://www.gso.org.my/SystemData/CurrentGen.aspx)
@@ -16,13 +16,14 @@ from uc_model import (
     BASE_DIRECTORY,
     FOUR_BIT_MASK,
     HOURS_PER_DAY,
+    EXCHANGE_RATE_RM_PER_USD,
     DayProfile,
     Generator,
     GridModel,
 )
 
 # ===========================================================================
-# Local Real-Data CSV Paths (All Inside tnb_uc/)
+# Local Real-Data CSV Paths (All Inside EEM349_Project_G13_Code/)
 # ===========================================================================
 STATIONS_CSV_PATH   = os.path.join(BASE_DIRECTORY, "gso_power_stations_taac2024.csv")
 DEMAND_CSV_PATH     = os.path.join(BASE_DIRECTORY, "SystemDemand(01-Nov-2026_to_01-Dec-2026).csv")
@@ -32,7 +33,6 @@ GENERATION_CSV_PATH = os.path.join(BASE_DIRECTORY, "gso_currentgen_1month.csv")
 # Global Constants — Malaysian RP4 (2025-2027) Regulated Tariffs & Penalties
 # Source: Single Buyer Malaysia & Suruhanjaya Tenaga (singlebuyer.com.my, st.gov.my)
 # ===========================================================================
-EXCHANGE_RATE_RM_PER_USD         = 4.307
 COAL_PRICE_USD_PER_METRIC_TON    = 97.00
 COAL_ENERGY_MMBTU_PER_METRIC_TON = 21.83                  # 5,500 kcal/kg GAR Malaysian coal grade
 COAL_PRICE_RM_PER_MMBTU          = (COAL_PRICE_USD_PER_METRIC_TON * EXCHANGE_RATE_RM_PER_USD) / COAL_ENERGY_MMBTU_PER_METRIC_TON

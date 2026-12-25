@@ -11,11 +11,11 @@ Clean Flat Separation of Concerns (Plain C-Style Python, Strictly Acyclic Import
   - main.py           : One-shot mode selector
 
 Usage:
-  python3 tnb_uc/main.py --mode kazarlis            # Full 50-seed academic benchmark + plots
-  python3 tnb_uc/main.py --mode gso                 # Full 50-seed real Peninsular Malaysia grid + plots
-  python3 tnb_uc/main.py --mode both                # Run BOTH modes end-to-end
-  python3 tnb_uc/main.py --mode gso --seeds 1       # Fast 1-seed smoke test
-  python3 tnb_uc/main.py --mode both --plot-only    # Re-render plots from saved CSVs only
+  python3 EEM349_Project_G13_Code/main.py --mode kazarlis            # Full 50-seed academic benchmark + plots
+  python3 EEM349_Project_G13_Code/main.py --mode gso                 # Full 50-seed real Peninsular Malaysia grid + plots
+  python3 EEM349_Project_G13_Code/main.py --mode both                # Run BOTH modes end-to-end
+  python3 EEM349_Project_G13_Code/main.py --mode gso --seeds 1       # Fast 1-seed smoke test
+  python3 EEM349_Project_G13_Code/main.py --mode both --plot-only    # Re-render plots from saved CSVs only
 """
 
 import argparse
